@@ -38,6 +38,8 @@ jobs:
           node-version: 26
       - run: pnpm install --frozen-lockfile
       - name: publish packages missing from the registry
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
           set -euo pipefail
           for dir in packages/*/; do
