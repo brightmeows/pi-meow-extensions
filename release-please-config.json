@@ -36,6 +36,9 @@
     "packages/tui-esc-hold": {
       "component": "pi-tui-esc-hold"
     },
+    "packages/tui-read-image": {
+      "component": "pi-tui-read-image"
+    },
     "packages/tui-statusline": {
       "component": "pi-tui-statusline"
     },

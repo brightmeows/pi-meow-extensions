@@ -13,7 +13,7 @@
     "format": "oxfmt",
     "format:check": "oxfmt --check",
     "prepare": "chmod +x .githooks/pre-commit && git config core.hooksPath .githooks",
-    "test": "node --test packages/ask-user-question packages/git-attribution"
+    "test": "node --test packages/ask-user-question packages/git-attribution packages/tui-read-image"
   },
   "devDependencies": {
     "@earendil-works/pi-ai": "1.6.0",
