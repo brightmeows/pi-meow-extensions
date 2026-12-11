@@ -1,0 +1,57 @@
+# @brightmeows/pi-tui-read-image
+
+给 pi 的 Read 工具结果补内联图片渲染：Windows 链路上图片一律显示占位卡，本包接管 read 结果的渲染槽位，把图变成终端里直接可看的形态。
+
+## 背景
+
+pi 的内联图像只支持 kitty graphics 与 iTerm2 OSC 1337 两种协议（上游拒绝 sixel，见 earendil-works/pi PR #3603），Windows 全链路四层凑不出共同语言。
+ConPTY 实证剥 kitty APC，kitty 序列穿不过任何 Windows 宿主，而 Windows Terminal 1.22 起只渲染 sixel，herdr 默认配置又只透传 kitty。
+herdr pane 内没有特征环境变量，pi 的 auto 探测直接判无协议。
+于是 WT 加 herdr 加 pi 的组合下，read 读回的图片永远是一张占位卡。
+
+Linux 侧没有 ConPTY 这一层，herdr 透传 kitty 到 Ghostty 等 kitty 系宿主全链路是活的，缺的只是探测：在环境里强设 `PI_IMAGE_PROTOCOL=kitty` 即可让 pi 原生渲染，本包在这些环境零行为。
+
+## 行为
+
+- 接管 read 工具 renderResult 槽位，renderCall 槽位沿用内建；结果 content 里的 image block 生成可显示形态后追加在内建输出之下
+- 默认渲染 ANSI half-block 真彩色字符画，纯文本形态，herdr、ConPTY、nushell 全部透明放行
+- 非 herdr 会话先尝试 sixel（真像素，需 PowerShell Sixel 模块），模块缺失或转换失败自动落 half-block；Sixel 模块可用性进程内缓存，失败后不再重试
+- 生成异步进行，完成后触发本行重绘，首帧显示生成占位；转换结果按结果对象缓存，展开收起与会话分支重建复用
+
+## 配置
+
+| 环境变量 | 作用 |
+|---|---|
+| `PI_READ_IMAGE=off` | 完全禁用本包渲染，回到内建占位 |
+| `PI_READ_IMAGE_SIXEL=1` | 在 herdr 会话内也尝试 sixel（herdr 的 sixel 透传未证实，实验位） |
+
+真像素 sixel 的已证实路径是 Windows Terminal 直连（不经 herdr）加 `Install-Module Sixel -Scope CurrentUser`。
+
+## 平台矩阵
+
+| 环境 | 形态 |
+|---|---|
+| Windows Terminal 直连，装 Sixel 模块 | sixel 真像素 |
+| Windows Terminal 直连，无 Sixel 模块 | half-block |
+| Windows Terminal 加 herdr 加 nushell | half-block |
+| Linux 加 kitty 系宿主 | 本包零行为，走 `PI_IMAGE_PROTOCOL=kitty` 原生渲染 |
+
+## 安装
+
+```bash
+pi install npm:@brightmeows/pi-tui-read-image
+```
+
+## 版本敏感性
+
+本包依赖 pi 的公开扩展面（registerToolRenderer 槽位继承、renderResult 的 showImages 与 invalidate 语义）与 pi-tui 导出（getCellDimensions、getImageDimensions、Container、Text、Spacer），对渲染管线行为敏感。
+实测组合：pi 1.8.0、herdr 0.9.5、Windows Terminal 1.25、nushell 0.113.1、Windows PowerShell 5.1。
+升级 pi 后须在真实 TUI 会话（herdr 或 tmux）实测渲染。
+
+## 致谢
+
+sixel 序列处理与 half-block 生成模式借自 pi-imgcat 0.3.6（MIT，GelArria；其 sixel helpers 源自 pi-image-tools 1.4.0，MIT，MasuRii）。
+
+## License
+
+MIT

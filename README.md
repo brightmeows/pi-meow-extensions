@@ -16,6 +16,7 @@ brightmeows 的 [Pi Coding Agent](https://pi.dev) 扩展集合：`packages/` 下
 | [`@brightmeows/pi-inline-context`](./packages/inline-context) | inline-context | 会话环境摘要注入 |
 | [`@brightmeows/pi-models-dev`](./packages/models-dev) | models-dev | models.dev 模型目录导入 |
 | [`@brightmeows/pi-skill-reminders`](./packages/skill-reminders) | skill-reminders | 技能专项提醒注入 |
+| [`@brightmeows/pi-tui-read-image`](./packages/tui-read-image) | tui-read-image | Read 工具结果内联图片渲染（Windows） |
 | [`@brightmeows/pi-tui-statusline`](./packages/tui-statusline) | tui-statusline | 状态栏 footer 与流式速度 |
 | [`@brightmeows/pi-subdir-agents-md`](./packages/subdir-agents-md) | subdir-agents-md | 子目录规则懒加载注入 |
 | [`@brightmeows/pi-tui-thinking-flow`](./packages/tui-thinking-flow) | tui-thinking-flow | thinking 呈现接管 |
