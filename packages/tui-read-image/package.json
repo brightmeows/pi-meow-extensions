@@ -1,6 +1,6 @@
 {
   "name": "@brightmeows/pi-tui-read-image",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "read 工具结果内联图片渲染（Windows half-block/sixel 接管）",
   "keywords": [
     "pi-package",
