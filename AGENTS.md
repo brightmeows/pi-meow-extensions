@@ -54,7 +54,7 @@ brightmeows 的 pi 扩展 monorepo：`packages/` 下每目录一个独立发布�
 - 新包首发先在 npm 包页绑 Trusted Publisher（org、repo、workflow filename 三字段精确匹配，environment 留空）
 - token 直发已被 npm 2026-07 政策卡 OTP，两段式是绕行正路
 - 暂存不存在的包会产生公开可见的 `0.0.0-stage` 占位版本，属正常行为，批准或丢弃都在包页 Staged publishes 区操作
-- `NPM_TOKEN` secret（granular）保留为 OIDC 故障兜底，未接进 workflow；本地发布调试用 `npm publish --dry-run`
+- 发布兜底为本机 `npm login` 后直发（2026-12-12 实测，npm 新政下 token 直发被限制）；本地发布调试用 `npm publish --dry-run`
 
 ## 检查门禁与棘轮
 
