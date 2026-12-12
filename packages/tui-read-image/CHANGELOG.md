@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.2.1](https://github.com/brightmeows/pi-meow-extensions/compare/pi-tui-read-image-v0.2.0...pi-tui-read-image-v0.2.1) (2026-12-12)
+
+
+### Bug Fixes
+
+* **tui-read-image:** 启动通知补内建协议探测感知 ([5a88280](https://github.com/brightmeows/pi-meow-extensions/commit/5a88280a9cd8cfd149f3f8342b5776c3577a675a))
+* **tui-read-image:** 启动通知补内建协议探测感知 ([0ff791c](https://github.com/brightmeows/pi-meow-extensions/commit/0ff791c9082a4f420fca9d4caa6fbda503fa008c))
+
 ## [0.2.0](https://github.com/brightmeows/pi-meow-extensions/compare/pi-tui-read-image-v0.1.0...pi-tui-read-image-v0.2.0) (2026-12-12)
 
 

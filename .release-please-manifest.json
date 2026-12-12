@@ -10,7 +10,7 @@
   "packages/subdir-agents-md": "0.1.1",
   "packages/tui-editor-input-tweaks": "0.1.1",
   "packages/tui-esc-hold": "0.1.1",
-  "packages/tui-read-image": "0.2.0",
+  "packages/tui-read-image": "0.2.1",
   "packages/tui-statusline": "0.1.2",
   "packages/tui-thinking-flow": "0.1.2",
   "packages/tui-working-status": "0.1.2"
