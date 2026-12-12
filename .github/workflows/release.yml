@@ -48,5 +48,5 @@ jobs:
               continue
             fi
             echo "publishing $name@$version"
-            (cd "$dir" && npm publish --access public --provenance)
+            (cd "$dir" && npm stage publish --access public --provenance)
           done
