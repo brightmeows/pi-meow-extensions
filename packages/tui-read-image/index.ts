@@ -190,9 +190,11 @@ export default function (pi: ExtensionAPI) {
     if (!ctx?.hasUI) {
       return;
     }
-    const plan = inHerdrPane()
+    const herdrPlan = inHerdrPane()
       ? `half-block${process.env["PI_READ_IMAGE_SIXEL"] === "1" ? " + sixel 实验" : ""}`
       : "sixel 优先，失败落 half-block";
+    const caps = getCapabilities() as { images?: string } | undefined;
+    const plan = caps?.images ? `检测到内建协议 (${caps.images})，read-image 让位` : herdrPlan;
     ctx.ui.notify(`read-image 渲染模式: ${plan}`, "info");
   });
 
