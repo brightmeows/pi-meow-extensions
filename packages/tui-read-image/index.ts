@@ -32,7 +32,7 @@
  */
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { Container, Spacer, Text, type Component } from "@earendil-works/pi-tui";
+import { Container, Spacer, Text, getCapabilities, type Component } from "@earendil-works/pi-tui";
 
 import { convertToBlockArt } from "./internal/blockart.ts";
 import { buildSixelRenderLines, convertToSixel } from "./internal/sixel.ts";
@@ -186,6 +186,16 @@ export default function (pi: ExtensionAPI) {
     return;
   }
 
+  pi.on("session_start", (_event, ctx) => {
+    if (!ctx?.hasUI) {
+      return;
+    }
+    const plan = inHerdrPane()
+      ? `half-block${process.env["PI_READ_IMAGE_SIXEL"] === "1" ? " + sixel 实验" : ""}`
+      : "sixel 优先，失败落 half-block";
+    ctx.ui.notify(`read-image 渲染模式: ${plan}`, "info");
+  });
+
   pi.registerToolRenderer((toolName, next) => {
     if (toolName !== "read") {
       return next();
@@ -199,7 +209,15 @@ export default function (pi: ExtensionAPI) {
         const opts = options as { isPartial?: boolean; showImages?: boolean };
         const images = extractImages(result);
         const fallbackArgs = [result, options, theme, context] as const;
-        if (opts.isPartial || opts.showImages === false || images.length === 0) {
+        // 用户强设了图像协议（terminal.images / PI_IMAGE_PROTOCOL）时内建渲染
+        // 自己会画，本包只接管探测不出的场景，避免双份绘制
+        const caps = getCapabilities() as { images?: string } | undefined;
+        if (
+          opts.isPartial ||
+          opts.showImages === false ||
+          images.length === 0 ||
+          Boolean(caps?.images)
+        ) {
           return builtInRender ? builtInRender(...fallbackArgs) : new Container();
         }
         const state = stateFor(result as object, images.length);
