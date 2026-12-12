@@ -21,7 +21,8 @@ brightmeows 的 pi 扩展 monorepo：`packages/` 下每目录一个独立发布�
 
 ## 包约定
 
-- 一包一扩展，完全自包含：包间零 import，需复用的模块各包自备副本，无同步义务；目录名取包名去掉 `pi-` 前缀（`pi-tui-statusline` 对应 `packages/tui-statusline`），目录与包名一一可推导，改包名必须连带改目录与 release-please 两处路径键
+- 一包一扩展，完全自包含：包间零 import，需复用的模块各包自备副本，无同步义务
+- 目录名取包名去掉 `pi-` 前缀（`pi-tui-statusline` 对应 `packages/tui-statusline`），目录与包名一一可推导，改包名必须连带改目录与 release-please 两处路径键
 - 入口 `index.ts`，必须 `export default function (pi)`（仅命名导出加载报错）；包内纯库归 `internal/`
 - 包名规则 `pi-<域>-<名>`：域词表 tui / git / models / skills / ask / herdr；域已在名首则不再重复标（git-hooks、models-dev、skill-reminders、herdr-blocked 即此形态）
 - keywords 固定含 `pi-package` 加域词；description 一句话中文；发布物 TS 源码直发（pi 用 jiti 加载），`files` 白名单排除 `*.test.ts`
@@ -37,7 +38,7 @@ brightmeows 的 pi 扩展 monorepo：`packages/` 下每目录一个独立发布�
 
 ## 版本与发布
 
-- release-please manifest 模式：Conventional Commits 进 main 后自动维护 release PR，合并即打 tag、建 GitHub Release 并 npm publish（provenance）
+- release-please manifest 模式：Conventional Commits 进 main 后自动维护 release PR；合并 release PR 即打 tag 并建 GitHub Release，npm 发布走两段式（见下）
 - 版本语义按 crates.io 惯例：0.x 的 minor 既是新功能位也是依赖方眼中的破坏线（Cargo 把 `^0.1.0` 解为 `>=0.1.0 <0.2.0`）
 - 落到 release-please 就是 feat 走 minor、fix 走 patch、breaking 走 minor 而不跳 1.0.0，配置只开 `bump-minor-pre-major`
 - 不要加 `bump-patch-for-minor-pre-major`：那是 patch-only 派（feat 也落 patch），会让 minor 退化成只表示破坏，与上述语义相反
@@ -46,7 +47,14 @@ brightmeows 的 pi 扩展 monorepo：`packages/` 下每目录一个独立发布�
 - 禁止手改 `packages/*/package.json` 的 `version`：版本号由 release PR 统一 bump，`.release-please-manifest.json` 是版本记录源
 - pi 对带 `CHANGELOG.md` 的包会在更新时弹 Extension Updates 提示；changelog 由 release-please 生成，不手写
 - `publishConfig.registry` 固定官方源：本机 npmrc 指镜像（npmmirror）不影响发布
-- npm 认证走 GitHub Secrets 的 `NPM_TOKEN`（granular automation token）；本地发布调试用 `npm publish --dry-run`
+- 发布是两段式 staged publishing：CI 用 `npm stage publish` 只提交暂存区，trusted publishing 的 stage 授权默认开启，OIDC provenance 照常签名
+- 维护者在 npm 包页 Staged publishes 区或 `npm stage approve <stage-id>` 过 2FA 批准后才公开；direct publish 授权不勾选，保持 CI 仅持暂存权
+- 合并 release PR 通常不自动触发 release workflow：release PR 的 head commit 由 GITHUB_TOKEN 创建，push 事件被防循环规则跳过
+- 手动 `gh workflow run release.yml` 兜底；dispatch 时 publish job 强制执行，registry 已有的版本自动跳过
+- 新包首发先在 npm 包页绑 Trusted Publisher（org、repo、workflow filename 三字段精确匹配，environment 留空）
+- token 直发已被 npm 2026-07 政策卡 OTP，两段式是绕行正路
+- 暂存不存在的包会产生公开可见的 `0.0.0-stage` 占位版本，属正常行为，批准或丢弃都在包页 Staged publishes 区操作
+- `NPM_TOKEN` secret（granular）保留为 OIDC 故障兜底，未接进 workflow；本地发布调试用 `npm publish --dry-run`
 
 ## 检查门禁与棘轮
 
