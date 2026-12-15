@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.2.2](https://github.com/brightmeows/pi-meow-extensions/compare/pi-tui-read-image-v0.2.1...pi-tui-read-image-v0.2.2) (2026-12-15)
+
+
+### Bug Fixes
+
+* **tui-read-image:** win32 一律接管渲染，启动提示改底部状态栏自动消失 ([50c6992](https://github.com/brightmeows/pi-meow-extensions/commit/50c69926d7f20c37e3eaef55320d1724e4a2ab66))
+* **tui-read-image:** win32 一律接管渲染，启动提示改底部状态栏自动消失 ([133d278](https://github.com/brightmeows/pi-meow-extensions/commit/133d278ace1aef4bc807fb2569eb2606d253fd99))
+
 ## [0.2.1](https://github.com/brightmeows/pi-meow-extensions/compare/pi-tui-read-image-v0.2.0...pi-tui-read-image-v0.2.1) (2026-12-12)
 
 
