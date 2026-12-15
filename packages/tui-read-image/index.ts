@@ -17,17 +17,24 @@
  * 的 renderResult：ToolExecutionComponent 自己扫 result.content 的 image block，
  * 只要 getCapabilities().images 为真就另挂 kitty Image（预留行高并把 APC 透传
  * 给外层终端），read 的渲染槽位拦不住，herdr 加 Windows Terminal 下表现为成片
- * 空行。本包因此在 win32 一律接管两层：先关内建图片能力，再在 read 槽位追加
- * 可显示形态。Linux 侧没有 ConPTY 这一层：herdr 透传 kitty 到 Ghostty 等 kitty
- * 系宿主全链路是活的，强设 PI_IMAGE_PROTOCOL=kitty 即可让 pi 原生渲染，不需要
- * 本包。
+ * 空行。未显式声明原生协议时，本包在 win32 接管两层：先关内建图片能力，再在
+ * read 槽位追加可显示形态。Linux 侧没有 ConPTY 这一层：herdr 透传 kitty 到
+ * Ghostty 等 kitty 系宿主全链路是活的，强设 PI_IMAGE_PROTOCOL=kitty 即可让 pi
+ * 原生渲染，不需要本包。
  *
  * 关内建图片能力：进程内把 PI_IMAGE_PROTOCOL 默认为 none 并清 pi-tui 探测缓存。
  * 该变量是 pi-tui 的公开环境变量，detectCapabilities 每次都重读，pi 核心随
  * settings 重放 overrides 触发重探测后仍成立；不调 setCapabilityOverrides，它会
  * 整体替换 pi 从 settings 读来的 overrides，也会在 settings 变化时被反向覆盖。
- * 环境里已显式设置该变量则不动；settings 的 terminal.images 指定具体协议时以
- * settings 为准。
+ *
+ * 让位：PI_IMAGE_PROTOCOL 或 settings 的 terminal.images 显式声明 kitty、iterm2
+ * 时，视为外层终端确实能画原生图（kitty 系宿主跑 herdr，或将来的 Windows
+ * Terminal），pi 的优先级是 settings 覆盖环境变量，本包照此判定：此时既不改
+ * PI_IMAGE_PROTOCOL 也不清缓存，read 槽位原样返回内建渲染，不画字符画。
+ * terminal.images 为 false 是明确的否决，照常接管。只认显式声明，不做运行时
+ * kitty 探测：pi 的 stdin 归 TUI 键盘解析器所有，扩展层发查询的回包会被当成
+ * 按键吃掉。settings 只在渲染图片结果时读取；扩展失效后 getSettings 会抛错，
+ * 兜底退回只看环境变量。
  *
  * 做法：win32 下 pi.registerToolRenderer 接管 read 的 renderResult 槽位；返回值
  * 省略 renderCall 时 pi 1.10.0 用 ToolExecutionComponent 的通用 fallback（工具名
@@ -35,7 +42,7 @@
  * 生成可显示形态追加在内建组件之下：默认 ANSI half-block（System.Drawing 缩放成
  * 24bpp BMP 后逐像素解析为 truecolor 文本，herdr/ConPTY/nushell 全链路必达）；
  * 非 herdr 会话先试 sixel（Sixel PowerShell 模块，缺失或失败自动落 half-block），
- * HERDR_ENV=1 默认跳过 sixel（herdr 透传未证实），PI_READ_IMAGE_SIXEL=1 强开。
+ * HERDR_ENV=1 默认跳过 sixel（herdr 不解析 sixel），PI_READ_IMAGE_SIXEL=1 强开。
  * 生成是异步任务，完成后 context.invalidate() 触发本行重绘，首帧为生成占位。
  *
  * 与 pi 1.10.0 渲染契约的对齐（2026-12-16 探针实测）：
@@ -119,6 +126,13 @@ type BuiltInRenderResult = (
 // 按 image block 缓存生成结果：TUI 每次渲染传入的 result 都是新对象，block 引用才稳定
 const cells = new WeakMap<ImageBlock, CellState>();
 
+type SettingsReader = () => { terminal?: { images?: string | false | undefined } | undefined };
+
+const NATIVE_PROTOCOLS = new Set(["kitty", "iterm2"]);
+
+// 由默认导出注入；扩展失效后调用会抛错，读取处自行兜底
+let readSettings: SettingsReader | undefined;
+
 const MODE_HINT_KEY = "read-image";
 const MODE_HINT_MS = 5000;
 let modeHintTimer: ReturnType<typeof setTimeout> | undefined;
@@ -134,9 +148,33 @@ function sixelPreferred(): boolean {
   return true;
 }
 
-/** Windows 上内建图片能力只会误判成 kitty，关掉它，占位交给本包。 */
+/**
+ * 显式声明了原生图片协议：settings 的 terminal.images 优先，auto 与未设置时看环境变量，
+ * false 是明确的否决。与 pi 核心应用 overrides 的优先级一致。
+ */
+function declaredNativeProtocol(): boolean {
+  let fromSettings: string | false | undefined;
+  try {
+    fromSettings = readSettings?.().terminal?.images;
+  } catch {
+    // /reload 后旧实例的 API 已失效，退回只看环境变量
+  }
+  if (fromSettings === false) {
+    return false;
+  }
+  if (typeof fromSettings === "string" && fromSettings !== "auto") {
+    return NATIVE_PROTOCOLS.has(fromSettings.toLowerCase());
+  }
+  const fromEnv = process.env["PI_IMAGE_PROTOCOL"]?.toLowerCase();
+  return fromEnv !== undefined && NATIVE_PROTOCOLS.has(fromEnv);
+}
+
+/**
+ * Windows 上内建图片能力只会误判成 kitty，关掉它，占位交给本包。
+ * 环境里已有显式设置，或已声明原生协议时不动。
+ */
 function disableBuiltinImages(): void {
-  if (process.env["PI_IMAGE_PROTOCOL"]) {
+  if (declaredNativeProtocol() || process.env["PI_IMAGE_PROTOCOL"]) {
     return;
   }
   process.env["PI_IMAGE_PROTOCOL"] = "none";
@@ -259,6 +297,7 @@ export default function (pi: ExtensionAPI) {
   if (process.env["PI_READ_IMAGE"] === "off") {
     return;
   }
+  readSettings = () => pi.getSettings();
   disableBuiltinImages();
 
   pi.on("session_start", (_event, ctx) => {
@@ -294,12 +333,14 @@ export default function (pi: ExtensionAPI) {
         const images = extractImages(result);
         const isPartial = opts.isPartial ?? ctx.isPartial;
         const showImages = opts.showImages ?? ctx.showImages;
+        // 文本结果两条路径都原样返回内建，只有图片结果才需要查 settings
+        const native = images.length > 0 && declaredNativeProtocol();
         const reusable =
           ctx.lastComponent instanceof PreviewContainer ? ctx.lastComponent : undefined;
         // 内建只认它自己上一帧的 Text，不能把 TUI 传回的本包容器转交出去
         const builtInContext = reusable ? { ...ctx, lastComponent: reusable.inner } : context;
         const fallbackArgs = [result, options, theme, builtInContext] as const;
-        if (isPartial || showImages === false || images.length === 0) {
+        if (native || isPartial || showImages === false || images.length === 0) {
           return builtInRender ? builtInRender(...fallbackArgs) : new Container();
         }
         const container = reusable ?? new PreviewContainer();

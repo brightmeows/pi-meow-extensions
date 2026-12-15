@@ -24,6 +24,11 @@ interface FakeContext {
   invalidate: () => void;
 }
 
+interface FakeSettings {
+  images?: string | false;
+  getSettingsThrows?: boolean;
+}
+
 const win32Only = { skip: process.platform !== "win32" };
 const theme = { fg: (_color: string, text: string) => text };
 const imageResult = { content: [{ type: "image", data: "", mimeType: "image/png" }] };
@@ -42,10 +47,16 @@ function builtInMimic(): { render: RenderResult; seen: unknown[] } {
   return { render, seen };
 }
 
-function resolveReadRenderer(builtIn: RenderResult): RenderResult {
+function resolveReadRenderer(builtIn: RenderResult, settings: FakeSettings = {}): RenderResult {
   const resolvers: Resolver[] = [];
   readImage({
     on() {},
+    getSettings: () => {
+      if (settings.getSettingsThrows) {
+        throw new Error("stale");
+      }
+      return { terminal: { images: settings.images } };
+    },
     registerToolRenderer(resolver: Resolver) {
       resolvers.push(resolver);
     },
@@ -140,6 +151,63 @@ test("win32 下关闭内建图片能力，已显式设置的 PI_IMAGE_PROTOCOL �
   } finally {
     restoreEnv("PI_IMAGE_PROTOCOL", savedProtocol);
     restoreEnv("TERM_PROGRAM", savedTermProgram);
+    resetCapabilitiesCache();
+  }
+});
+
+test("显式声明 kitty 或 iterm2 时让位：不改协议、不关内建、不画字符画", win32Only, () => {
+  const savedProtocol = process.env["PI_IMAGE_PROTOCOL"];
+  try {
+    process.env["PI_IMAGE_PROTOCOL"] = "kitty";
+    const envBuiltIn = builtInMimic();
+    const envRender = resolveReadRenderer(envBuiltIn.render);
+    assert.equal(process.env["PI_IMAGE_PROTOCOL"], "kitty");
+    assert.equal(getCapabilities().images, "kitty");
+    assert.ok(envRender(imageResult, {}, theme, renderContext({})) instanceof Text);
+    assert.deepEqual(envBuiltIn.seen, [undefined]);
+
+    delete process.env["PI_IMAGE_PROTOCOL"];
+    resetCapabilitiesCache();
+    const settingsBuiltIn = builtInMimic();
+    const settingsRender = resolveReadRenderer(settingsBuiltIn.render, { images: "iterm2" });
+    assert.equal(process.env["PI_IMAGE_PROTOCOL"], undefined);
+    assert.ok(settingsRender(imageResult, {}, theme, renderContext({})) instanceof Text);
+    assert.deepEqual(settingsBuiltIn.seen, [undefined]);
+  } finally {
+    restoreEnv("PI_IMAGE_PROTOCOL", savedProtocol);
+    resetCapabilitiesCache();
+  }
+});
+
+test("terminal.images 为 false 或 auto 时照常接管", win32Only, () => {
+  const savedProtocol = process.env["PI_IMAGE_PROTOCOL"];
+  try {
+    delete process.env["PI_IMAGE_PROTOCOL"];
+    const off = resolveReadRenderer(builtInMimic().render, { images: false });
+    const offPreview = off(imageResult, {}, theme, renderContext({}));
+    assert.deepEqual(renderedLines(offPreview), expectedLines);
+    const auto = resolveReadRenderer(builtInMimic().render, { images: "auto" });
+    const autoPreview = auto(imageResult, {}, theme, renderContext({}));
+    assert.deepEqual(renderedLines(autoPreview), expectedLines);
+  } finally {
+    restoreEnv("PI_IMAGE_PROTOCOL", savedProtocol);
+    resetCapabilitiesCache();
+  }
+});
+
+test("getSettings 抛错时退回只看环境变量", win32Only, () => {
+  const savedProtocol = process.env["PI_IMAGE_PROTOCOL"];
+  try {
+    delete process.env["PI_IMAGE_PROTOCOL"];
+    const unset = resolveReadRenderer(builtInMimic().render, { getSettingsThrows: true });
+    assert.equal(process.env["PI_IMAGE_PROTOCOL"], "none");
+    const unsetPreview = unset(imageResult, {}, theme, renderContext({}));
+    assert.deepEqual(renderedLines(unsetPreview), expectedLines);
+    process.env["PI_IMAGE_PROTOCOL"] = "iterm2";
+    const declared = resolveReadRenderer(builtInMimic().render, { getSettingsThrows: true });
+    assert.ok(declared(imageResult, {}, theme, renderContext({})) instanceof Text);
+  } finally {
+    restoreEnv("PI_IMAGE_PROTOCOL", savedProtocol);
     resetCapabilitiesCache();
   }
 });

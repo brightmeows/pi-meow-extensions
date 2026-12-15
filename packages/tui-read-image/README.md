@@ -15,6 +15,7 @@ Linux 侧没有 ConPTY 这一层，herdr 透传 kitty 到 Ghostty 等 kitty 系�
 
 ## 行为
 
+- 显式声明原生协议时整体让位：`PI_IMAGE_PROTOCOL` 或 settings 的 `terminal.images` 为 `kitty`、`iterm2` 时，本包不改协议、不关内建能力、不画字符画，交给 pi 原生渲染
 - win32 下关闭 pi 内联图片能力：进程内默认 `PI_IMAGE_PROTOCOL=none` 并清探测缓存，pi 不再为画不出来的 kitty 图片预留空行；内建 read 渲染器对图片结果本就不输出文字，画面只剩本包的预览
 - 接管 read 工具 renderResult 槽位，call 行由 pi 的通用 fallback 绘制（工具名加参数摘要）；结果 content 里的 image block 生成可显示形态后追加在内建输出之下
 - 默认渲染 ANSI half-block 真彩色字符画，纯文本形态，herdr、ConPTY、nushell 全部透明放行
@@ -28,9 +29,9 @@ Linux 侧没有 ConPTY 这一层，herdr 透传 kitty 到 Ghostty 等 kitty 系�
 |---|---|
 | `PI_READ_IMAGE=off` | 完全禁用本包渲染，回到内建占位 |
 | `PI_READ_IMAGE_SIXEL=1` | 在 herdr 会话内也尝试 sixel。herdr 官方只实现 kitty，sixel 透传没有实现依据，此开关仅作实验位 |
-| `PI_IMAGE_PROTOCOL` | pi 的公开变量，本包不覆盖：win32 下未设置时由本包在进程内默认为 `none`，显式设置则原样尊重 |
+| `PI_IMAGE_PROTOCOL` | pi 的公开变量：win32 下未设置时由本包在进程内默认为 `none`；设为 `kitty` 或 `iterm2` 时本包整体让位；其余取值原样尊重 |
 
-pi settings 的 `terminal.images` 指定具体协议时以 settings 为准，优先于上表的进程内默认值。
+pi settings 的 `terminal.images` 优先于环境变量：指定具体协议时以 settings 为准并触发让位，设为 `false` 是明确的否决，本包照常接管。
 
 真像素 sixel 的已证实路径是 Windows Terminal 直连（不经 herdr）加 `Install-Module Sixel -Scope CurrentUser`。
 
@@ -41,6 +42,7 @@ pi settings 的 `terminal.images` 指定具体协议时以 settings 为准，优
 | Windows Terminal 直连，装 Sixel 模块 | sixel 真像素 |
 | Windows Terminal 直连，无 Sixel 模块 | half-block |
 | Windows Terminal 加 herdr 加 nushell | half-block。WT 不实现 kitty，herdr 不实现 sixel，两端没有共同协议 |
+| Windows 加 herdr 加 kitty 系外层终端，显式 `PI_IMAGE_PROTOCOL=kitty` | 本包让位，pi 原生 kitty |
 | Linux 加 kitty 系宿主 | 本包零行为，走 `PI_IMAGE_PROTOCOL=kitty` 原生渲染 |
 
 ## 安装
