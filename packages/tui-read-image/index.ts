@@ -45,6 +45,13 @@
  * HERDR_ENV=1 默认跳过 sixel（herdr 不解析 sixel），PI_READ_IMAGE_SIXEL=1 强开。
  * 生成是异步任务，完成后 context.invalidate() 触发本行重绘，首帧为生成占位。
  *
+ * 外部查看器入口：字符画下方把 read 的 path 参数还原成绝对路径（~ 展开到 home，
+ * 相对路径按 context.cwd 解析），做成 OSC 8 链接输出。pi 1.10.0 的 TUI 把链接上
+ * 的单击交给系统打开，Windows 走 rundll32 url.dll,FileProtocolHandler，file 协议
+ * 落到关联程序；终端不支持超链接时只显示路径。提示写单击不写 Ctrl+点击：
+ * Windows Terminal 自己对 OSC 8 链接是 Ctrl+点击打开，Ctrl+点击会由终端与 pi
+ * 各开一次。
+ *
  * 与 pi 1.10.0 渲染契约的对齐（2026-12-16 探针实测）：
  * - 内建 read renderResult 把 context.lastComponent 当 Text 原地 setText 复用，
  *   而 TUI 传回的 lastComponent 是本包上一帧返回的容器，原样转交会抛
@@ -62,9 +69,9 @@
  *
  * 契约：read 结果 content 含 { type: "image", data, mimeType } 块
  * （pi message-types 的 ImageContent）；pi-tui 导出 getCellDimensions、
- * getImageDimensions 与 resetCapabilitiesCache；渲染器签名与 lastComponent、
- * context.showImages、context.invalidate 语义见 pi extensions.md 的
- * renderResult 一节。
+ * getImageDimensions、resetCapabilitiesCache、getCapabilities 与 hyperlink；
+ * 渲染器签名与 lastComponent、context.showImages、context.args、context.cwd、
+ * context.invalidate 语义见 pi extensions.md 的 renderResult 一节。
  *
  * 门控：process.platform === "win32" 且 PI_READ_IMAGE != "off"，其余平台连
  * renderer 都不注册，零行为。
@@ -73,9 +80,14 @@
  * 转换上限 60 秒，超时按失败落 half-block。
  */
 
+import { homedir } from "node:os";
+import { isAbsolute, join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import {
   Container,
+  getCapabilities,
+  hyperlink,
   resetCapabilitiesCache,
   Spacer,
   Text,
@@ -104,6 +116,8 @@ interface RenderOptions {
 }
 
 interface RenderContextLike {
+  args?: { path?: unknown } | undefined;
+  cwd?: string | undefined;
   isPartial?: boolean | undefined;
   showImages?: boolean | undefined;
   lastComponent?: unknown;
@@ -245,6 +259,33 @@ function ensureGenerated(cell: CellState, image: ImageBlock, context: RenderCont
   void generateThenRepaint(cell, image, context);
 }
 
+/** 把 read 的 path 参数还原成绝对路径：~ 展开到 home，相对路径按工具的 cwd 解析。 */
+export function resolveReadTarget(rawPath: string, cwd: string): string {
+  if (rawPath === "~" || rawPath.startsWith("~/") || rawPath.startsWith("~\\")) {
+    return join(homedir(), rawPath.slice(1));
+  }
+  return isAbsolute(rawPath) ? resolve(rawPath) : resolve(cwd, rawPath);
+}
+
+/** 链接文字里 home 前缀缩成 ~，完整路径留在 URL 里。 */
+function displayPath(target: string): string {
+  const home = homedir();
+  return target.startsWith(home) ? `~${target.slice(home.length)}` : target;
+}
+
+/** 外部查看器入口行；没有 path 或 cwd 时不出，终端不支持超链接时只显示路径。 */
+function externalOpenLine(context: RenderContextLike, theme: ThemeLike): Text | undefined {
+  const rawPath = context.args?.path;
+  if (typeof rawPath !== "string" || rawPath.length === 0 || typeof context.cwd !== "string") {
+    return undefined;
+  }
+  const target = resolveReadTarget(rawPath, context.cwd);
+  const shown = getCapabilities().hyperlinks
+    ? hyperlink(displayPath(target), pathToFileURL(target).href)
+    : displayPath(target);
+  return new Text(`${theme.fg("muted", "在外部查看器打开（单击）：")}${shown}`, 0, 0);
+}
+
 function appendCellComponent(container: Container, cell: CellState, theme: ThemeLike): void {
   if (cell.status === "done" && cell.sixel) {
     container.addChild(new Spacer(1));
@@ -351,6 +392,10 @@ export default function (pi: ExtensionAPI) {
           const cell = cellFor(image);
           ensureGenerated(cell, image, ctx);
           appendCellComponent(container, cell, theme as ThemeLike);
+        }
+        const openLine = externalOpenLine(ctx, theme as ThemeLike);
+        if (openLine) {
+          container.addChild(openLine);
         }
         return container;
       },
