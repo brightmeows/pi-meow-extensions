@@ -8,16 +8,18 @@ pi 的内联图像只支持 kitty graphics 与 iTerm2 OSC 1337 两种协议（�
 ConPTY 实证剥 kitty APC，kitty 序列穿不过任何 Windows 宿主，而 Windows Terminal 1.22 起只渲染 sixel，herdr 默认配置又只透传 kitty。
 herdr 0.9.5 起 pane 内带 TERM_PROGRAM=herdr，pi-tui 上游据此无条件判 kitty 能手且不分平台，win32 上的探测结果与 ConPTY 现实冲突，不可采信。
 于是 WT 加 herdr 加 pi 的组合下，read 读回的图片永远是一张占位卡。
+pi 1.10.0 起图片占位改由工具行组件按终端能力直接挂载，不经 read 的渲染槽位；本包在 win32 进程内关掉 pi 的内联图片能力，再在 read 结果下方补自己的渲染。
 
 Linux 侧没有 ConPTY 这一层，herdr 透传 kitty 到 Ghostty 等 kitty 系宿主全链路是活的，缺的只是探测：在环境里强设 `PI_IMAGE_PROTOCOL=kitty` 即可让 pi 原生渲染，本包在这些环境零行为。
 
 ## 行为
 
-- 接管 read 工具 renderResult 槽位，renderCall 槽位沿用内建；结果 content 里的 image block 生成可显示形态后追加在内建输出之下
+- win32 下关闭 pi 内联图片能力：进程内默认 `PI_IMAGE_PROTOCOL=none` 并清探测缓存，pi 不再为画不出来的 kitty 图片预留空行；内建 read 渲染器对图片结果本就不输出文字，画面只剩本包的预览
+- 接管 read 工具 renderResult 槽位，call 行由 pi 的通用 fallback 绘制（工具名加参数摘要）；结果 content 里的 image block 生成可显示形态后追加在内建输出之下
 - 默认渲染 ANSI half-block 真彩色字符画，纯文本形态，herdr、ConPTY、nushell 全部透明放行
 - 非 herdr 会话先尝试 sixel（真像素，需 PowerShell Sixel 模块），模块缺失或转换失败自动落 half-block；Sixel 模块可用性进程内缓存，失败后不再重试
 - 启动时在底部状态栏显示渲染模式提示，约 5 秒自动消失
-- 生成异步进行，完成后触发本行重绘，首帧显示生成占位；转换结果按结果对象缓存，展开收起与会话分支重建复用
+- 生成异步进行，完成后触发本行重绘，首帧显示生成占位；转换结果按图片内容缓存，展开收起与会话分支重建复用
 
 ## 配置
 
@@ -25,6 +27,9 @@ Linux 侧没有 ConPTY 这一层，herdr 透传 kitty 到 Ghostty 等 kitty 系�
 |---|---|
 | `PI_READ_IMAGE=off` | 完全禁用本包渲染，回到内建占位 |
 | `PI_READ_IMAGE_SIXEL=1` | 在 herdr 会话内也尝试 sixel（herdr 的 sixel 透传未证实，实验位） |
+| `PI_IMAGE_PROTOCOL` | pi 的公开变量，本包不覆盖：win32 下未设置时由本包在进程内默认为 `none`，显式设置则原样尊重 |
+
+pi settings 的 `terminal.images` 指定具体协议时以 settings 为准，优先于上表的进程内默认值。
 
 真像素 sixel 的已证实路径是 Windows Terminal 直连（不经 herdr）加 `Install-Module Sixel -Scope CurrentUser`。
 
@@ -45,8 +50,9 @@ pi install npm:@brightmeows/pi-tui-read-image
 
 ## 版本敏感性
 
-本包依赖 pi 的公开扩展面（registerToolRenderer 槽位继承、renderResult 的 showImages 与 invalidate 语义）与 pi-tui 导出（getCellDimensions、getImageDimensions、Container、Text、Spacer），对渲染管线行为敏感。
-实测组合：pi 1.8.0、herdr 0.9.5、Windows Terminal 1.25、nushell 0.113.1、Windows PowerShell 5.1。
+本包依赖 pi 的公开扩展面（registerToolRenderer 责任链、renderResult 的 lastComponent、context.showImages 与 invalidate 语义）与 pi-tui 导出（getCellDimensions、getImageDimensions、resetCapabilitiesCache、Container、Text、Spacer），对渲染管线行为敏感。
+pi 1.10.0 的内建 read 渲染器按 lastComponent 原地复用 Text，本包返回的容器因此自持内建 Text，详见 `index.ts` 头注释。
+实测组合：pi 1.10.0、herdr 0.9.5、Windows Terminal 1.25、nushell 0.113.1、Windows PowerShell 5.1。
 升级 pi 后须在真实 TUI 会话（herdr 或 tmux）实测渲染。
 
 ## 致谢

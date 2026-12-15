@@ -1,0 +1,145 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import {
+  getCapabilities,
+  resetCapabilitiesCache,
+  Text,
+  type Container,
+} from "@earendil-works/pi-tui";
+
+import readImage from "./index.ts";
+
+type RenderResult = (...args: [unknown, unknown, unknown, unknown]) => unknown;
+
+type Resolver = (toolName: string, next: () => unknown) => unknown;
+
+type Preview = Container & { inner?: unknown };
+
+interface FakeContext {
+  lastComponent: unknown;
+  showImages: boolean;
+  isPartial: boolean;
+  invalidate: () => void;
+}
+
+const win32Only = { skip: process.platform !== "win32" };
+const theme = { fg: (_color: string, text: string) => text };
+const imageResult = { content: [{ type: "image", data: "", mimeType: "image/png" }] };
+const expectedLines = ["built-in", "image preview unavailable"];
+
+// 复刻 pi 1.10.0 内建 read renderResult 的复用方式：把 context.lastComponent 当 Text 原地 setText
+function builtInMimic(): { render: RenderResult; seen: unknown[] } {
+  const seen: unknown[] = [];
+  const render: RenderResult = (...args) => {
+    const last = (args[3] as { lastComponent?: unknown }).lastComponent;
+    seen.push(last);
+    const text = (last as Text | undefined) ?? new Text("", 0, 0);
+    text.setText("built-in");
+    return text;
+  };
+  return { render, seen };
+}
+
+function resolveReadRenderer(builtIn: RenderResult): RenderResult {
+  const resolvers: Resolver[] = [];
+  readImage({
+    on() {},
+    registerToolRenderer(resolver: Resolver) {
+      resolvers.push(resolver);
+    },
+  } as unknown as ExtensionAPI);
+  const definition = resolvers[0]?.("read", () => ({ renderResult: builtIn })) as {
+    renderResult: RenderResult;
+  };
+  return definition.renderResult;
+}
+
+function renderContext(overrides: Partial<FakeContext>): FakeContext {
+  return {
+    lastComponent: undefined,
+    showImages: true,
+    isPartial: false,
+    invalidate() {},
+    ...overrides,
+  };
+}
+
+function renderedLines(component: unknown): string[] {
+  return (component as Container).render(80).map((line) => line.trimEnd());
+}
+
+function restoreEnv(name: string, value: string | undefined): void {
+  if (value === undefined) {
+    delete process.env[name];
+    return;
+  }
+  process.env[name] = value;
+}
+
+test("二次渲染把内建自己的 Text 交还给内建，容器原位复用", win32Only, () => {
+  const builtIn = builtInMimic();
+  const render = resolveReadRenderer(builtIn.render);
+
+  const first = render(imageResult, {}, theme, renderContext({})) as Preview;
+  assert.deepEqual(renderedLines(first), expectedLines);
+
+  const second = render(imageResult, {}, theme, renderContext({ lastComponent: first })) as Preview;
+  assert.equal(second, first);
+  assert.deepEqual(renderedLines(second), expectedLines);
+  assert.deepEqual(builtIn.seen, [undefined, first.inner]);
+  assert.ok(first.inner instanceof Text);
+});
+
+test("isPartial、showImages=false 与无图片结果直接返回内建组件", win32Only, () => {
+  const builtIn = builtInMimic();
+  const render = resolveReadRenderer(builtIn.render);
+  const first = render(imageResult, {}, theme, renderContext({})) as Preview;
+
+  const partial = render(
+    imageResult,
+    {},
+    theme,
+    renderContext({ lastComponent: first, isPartial: true }),
+  );
+  assert.ok(partial instanceof Text);
+  const hidden = render(
+    imageResult,
+    {},
+    theme,
+    renderContext({ lastComponent: first, showImages: false }),
+  );
+  assert.ok(hidden instanceof Text);
+  const textOnly = render(
+    { content: [{ type: "text", text: "hello" }] },
+    {},
+    theme,
+    renderContext({}),
+  );
+  assert.ok(textOnly instanceof Text);
+  assert.deepEqual(builtIn.seen, [undefined, first.inner, first.inner, undefined]);
+});
+
+test("win32 下关闭内建图片能力，已显式设置的 PI_IMAGE_PROTOCOL 不动", win32Only, () => {
+  const savedProtocol = process.env["PI_IMAGE_PROTOCOL"];
+  const savedTermProgram = process.env["TERM_PROGRAM"];
+  try {
+    process.env["TERM_PROGRAM"] = "herdr";
+    delete process.env["PI_IMAGE_PROTOCOL"];
+    resetCapabilitiesCache();
+    assert.equal(getCapabilities().images, "kitty");
+
+    resolveReadRenderer(builtInMimic().render);
+    assert.equal(process.env["PI_IMAGE_PROTOCOL"], "none");
+    assert.equal(getCapabilities().images, null);
+
+    process.env["PI_IMAGE_PROTOCOL"] = "kitty";
+    resolveReadRenderer(builtInMimic().render);
+    assert.equal(process.env["PI_IMAGE_PROTOCOL"], "kitty");
+  } finally {
+    restoreEnv("PI_IMAGE_PROTOCOL", savedProtocol);
+    restoreEnv("TERM_PROGRAM", savedTermProgram);
+    resetCapabilitiesCache();
+  }
+});
