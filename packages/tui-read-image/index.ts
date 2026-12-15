@@ -4,11 +4,14 @@
  * 根因：pi 的内联图像只支持 kitty graphics 与 iTerm2 OSC 1337（上游拒绝 sixel，
  * 见 earendil-works/pi PR #3603），Windows 链路四层凑不出共同语言：pi 只说
  * kitty，ConPTY 实证剥 kitty APC，kitty 穿不过 Windows 宿主；Windows Terminal
- * 1.22+ 只渲染 sixel；herdr 只透传 kitty（默认配置无 sixel 键），且 pane 内只有
- * TERM=xterm-256color 与 COLORTERM=truecolor，pi 的 auto 探测直接判无协议，
- * read 结果的图片沦为占位卡。Linux 侧没有 ConPTY：herdr 透传 kitty 到 Ghostty
- * 等 kitty 系宿主全链路是活的，缺的只是探测，强设 PI_IMAGE_PROTOCOL=kitty 即可，
- * 不需要本包。
+ * 1.22+ 只渲染 sixel；herdr 只透传 kitty（默认配置无 sixel 键），read 结果的
+ * 图片沦为占位卡。herdr 0.9.5 起 pane 内带 TERM_PROGRAM=herdr，pi-tui 上游据此
+ * 无条件判 images=kitty 且不分平台（2026-12-15 实测 pi 1.10.0 返回 kitty），该
+ * 判定在 win32 与 ConPTY 现实冲突，探测结果不可采信，本包因此在 win32 一律
+ * 接管、不再咨询 getCapabilities（强设 PI_IMAGE_PROTOCOL 在 win32 同样是死路，
+ * 不设让位分支）。Linux 侧没有 ConPTY：herdr 透传 kitty 到 Ghostty 等 kitty 系
+ * 宿主全链路是活的，缺的只是探测，强设 PI_IMAGE_PROTOCOL=kitty 即可，不需要
+ * 本包。
  *
  * 做法：win32 下 pi.registerToolRenderer 接管 read 的 renderResult 槽位
  * （renderCall 槽位省略即内建继承），对结果 content 里的 image block 生成可
@@ -17,6 +20,10 @@
  * 非 herdr 会话先试 sixel（Sixel PowerShell 模块，缺失或失败自动落 half-block），
  * HERDR_ENV=1 默认跳过 sixel（herdr 透传未证实），PI_READ_IMAGE_SIXEL=1 强开。
  * 生成是异步任务，完成后 context.invalidate() 触发本行重绘，首帧为生成占位。
+ *
+ * 启动提示走 ctx.ui.setStatus（底部状态栏，key read-image），约 5 秒自动清除；
+ * 弃用 ctx.ui.notify：notify info 与 pi 默认提示共用 chat 状态行单槽，背靠背
+ * 原位覆写互挤且常驻不消失，教训同 models-dev、git-hooks 头注释。
  *
  * 契约：read 结果 content 含 { type: "image", data, mimeType } 块
  * （pi message-types 的 ImageContent）；pi-tui 导出 getCellDimensions 与
@@ -32,7 +39,7 @@
  */
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { Container, Spacer, Text, getCapabilities, type Component } from "@earendil-works/pi-tui";
+import { Container, Spacer, Text, type Component } from "@earendil-works/pi-tui";
 
 import { convertToBlockArt } from "./internal/blockart.ts";
 import { buildSixelRenderLines, convertToSixel } from "./internal/sixel.ts";
@@ -72,6 +79,10 @@ type BuiltInRenderResult = (
 ) => Component;
 
 const cache = new WeakMap<object, RenderState>();
+
+const MODE_HINT_KEY = "read-image";
+const MODE_HINT_MS = 5000;
+let modeHintTimer: ReturnType<typeof setTimeout> | undefined;
 
 function inHerdrPane(): boolean {
   return process.env["HERDR_ENV"] === "1";
@@ -190,12 +201,18 @@ export default function (pi: ExtensionAPI) {
     if (!ctx?.hasUI) {
       return;
     }
-    const herdrPlan = inHerdrPane()
+    const plan = inHerdrPane()
       ? `half-block${process.env["PI_READ_IMAGE_SIXEL"] === "1" ? " + sixel 实验" : ""}`
       : "sixel 优先，失败落 half-block";
-    const caps = getCapabilities() as { images?: string } | undefined;
-    const plan = caps?.images ? `检测到内建协议 (${caps.images})，read-image 让位` : herdrPlan;
-    ctx.ui.notify(`read-image 渲染模式: ${plan}`, "info");
+    ctx.ui.setStatus(MODE_HINT_KEY, `read-image 渲染模式: ${plan}`);
+    clearTimeout(modeHintTimer);
+    modeHintTimer = setTimeout(() => {
+      try {
+        ctx.ui.setStatus(MODE_HINT_KEY, undefined);
+      } catch {
+        // /reload 后旧 ctx 已失效：重绑流程自己清空状态行
+      }
+    }, MODE_HINT_MS);
   });
 
   pi.registerToolRenderer((toolName, next) => {
@@ -211,15 +228,7 @@ export default function (pi: ExtensionAPI) {
         const opts = options as { isPartial?: boolean; showImages?: boolean };
         const images = extractImages(result);
         const fallbackArgs = [result, options, theme, context] as const;
-        // 用户强设了图像协议（terminal.images / PI_IMAGE_PROTOCOL）时内建渲染
-        // 自己会画，本包只接管探测不出的场景，避免双份绘制
-        const caps = getCapabilities() as { images?: string } | undefined;
-        if (
-          opts.isPartial ||
-          opts.showImages === false ||
-          images.length === 0 ||
-          Boolean(caps?.images)
-        ) {
+        if (opts.isPartial || opts.showImages === false || images.length === 0) {
           return builtInRender ? builtInRender(...fallbackArgs) : new Container();
         }
         const state = stateFor(result as object, images.length);

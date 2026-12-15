@@ -6,7 +6,7 @@
 
 pi 的内联图像只支持 kitty graphics 与 iTerm2 OSC 1337 两种协议（上游拒绝 sixel，见 earendil-works/pi PR #3603），Windows 全链路四层凑不出共同语言。
 ConPTY 实证剥 kitty APC，kitty 序列穿不过任何 Windows 宿主，而 Windows Terminal 1.22 起只渲染 sixel，herdr 默认配置又只透传 kitty。
-herdr pane 内没有特征环境变量，pi 的 auto 探测直接判无协议。
+herdr 0.9.5 起 pane 内带 TERM_PROGRAM=herdr，pi-tui 上游据此无条件判 kitty 能手且不分平台，win32 上的探测结果与 ConPTY 现实冲突，不可采信。
 于是 WT 加 herdr 加 pi 的组合下，read 读回的图片永远是一张占位卡。
 
 Linux 侧没有 ConPTY 这一层，herdr 透传 kitty 到 Ghostty 等 kitty 系宿主全链路是活的，缺的只是探测：在环境里强设 `PI_IMAGE_PROTOCOL=kitty` 即可让 pi 原生渲染，本包在这些环境零行为。
@@ -16,6 +16,7 @@ Linux 侧没有 ConPTY 这一层，herdr 透传 kitty 到 Ghostty 等 kitty 系�
 - 接管 read 工具 renderResult 槽位，renderCall 槽位沿用内建；结果 content 里的 image block 生成可显示形态后追加在内建输出之下
 - 默认渲染 ANSI half-block 真彩色字符画，纯文本形态，herdr、ConPTY、nushell 全部透明放行
 - 非 herdr 会话先尝试 sixel（真像素，需 PowerShell Sixel 模块），模块缺失或转换失败自动落 half-block；Sixel 模块可用性进程内缓存，失败后不再重试
+- 启动时在底部状态栏显示渲染模式提示，约 5 秒自动消失
 - 生成异步进行，完成后触发本行重绘，首帧显示生成占位；转换结果按结果对象缓存，展开收起与会话分支重建复用
 
 ## 配置
