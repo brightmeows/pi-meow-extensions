@@ -19,6 +19,7 @@ Linux 侧没有 ConPTY 这一层，herdr 透传 kitty 到 Ghostty 等 kitty 系�
 - win32 下关闭 pi 内联图片能力：进程内默认 `PI_IMAGE_PROTOCOL=none` 并清探测缓存，pi 不再为画不出来的 kitty 图片预留空行；内建 read 渲染器对图片结果本就不输出文字，画面只剩本包的预览
 - 接管 read 工具 renderResult 槽位，call 行由 pi 的通用 fallback 绘制（工具名加参数摘要）；结果 content 里的 image block 生成可显示形态后追加在内建输出之下
 - 默认渲染 ANSI half-block 真彩色字符画，纯文本形态，herdr、ConPTY、nushell 全部透明放行
+- 字符画下方附外部查看器入口：read 的路径还原成绝对路径并以 OSC 8 链接呈现，单击交给系统关联程序打开；Windows Terminal 下请单击，Ctrl+点击会由终端与 pi 各开一次；终端不支持超链接时只显示路径
 - 非 herdr 会话先尝试 sixel（真像素，需 PowerShell Sixel 模块），模块缺失或转换失败自动落 half-block；Sixel 模块可用性进程内缓存，失败后不再重试
 - 启动时在底部状态栏显示渲染模式提示，约 5 秒自动消失
 - 生成异步进行，完成后触发本行重绘，首帧显示生成占位；转换结果按图片内容缓存，展开收起与会话分支重建复用
@@ -53,7 +54,7 @@ pi install npm:@brightmeows/pi-tui-read-image
 
 ## 版本敏感性
 
-本包依赖 pi 的公开扩展面（registerToolRenderer 责任链、renderResult 的 lastComponent、context.showImages 与 invalidate 语义）与 pi-tui 导出（getCellDimensions、getImageDimensions、resetCapabilitiesCache、Container、Text、Spacer），对渲染管线行为敏感。
+本包依赖 pi 的公开扩展面（registerToolRenderer 责任链、renderResult 的 lastComponent、context.showImages、context.args、context.cwd 与 invalidate 语义，以及 TUI 对 OSC 8 链接的单击打开）与 pi-tui 导出（getCellDimensions、getImageDimensions、resetCapabilitiesCache、getCapabilities、hyperlink、Container、Text、Spacer），对渲染管线行为敏感。
 pi 1.10.0 的内建 read 渲染器按 lastComponent 原地复用 Text，本包返回的容器因此自持内建 Text，详见 `index.ts` 头注释。
 实测组合：pi 1.10.0、herdr 0.9.5、Windows Terminal 1.25、nushell 0.113.1、Windows PowerShell 5.1。
 升级 pi 后须在真实 TUI 会话（herdr 或 tmux）实测渲染。

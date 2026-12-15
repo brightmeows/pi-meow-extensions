@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { homedir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
@@ -9,7 +11,7 @@ import {
   type Container,
 } from "@earendil-works/pi-tui";
 
-import readImage from "./index.ts";
+import readImage, { resolveReadTarget } from "./index.ts";
 
 type RenderResult = (...args: [unknown, unknown, unknown, unknown]) => unknown;
 
@@ -22,6 +24,8 @@ interface FakeContext {
   showImages: boolean;
   isPartial: boolean;
   invalidate: () => void;
+  args?: { path?: unknown } | undefined;
+  cwd?: string | undefined;
 }
 
 interface FakeSettings {
@@ -208,6 +212,43 @@ test("getSettings 抛错时退回只看环境变量", win32Only, () => {
     assert.ok(declared(imageResult, {}, theme, renderContext({})) instanceof Text);
   } finally {
     restoreEnv("PI_IMAGE_PROTOCOL", savedProtocol);
+    resetCapabilitiesCache();
+  }
+});
+
+test("resolveReadTarget：~ 展开、绝对路径原样、相对路径按 cwd 解析", win32Only, () => {
+  const work = String.raw`D:\work`;
+  const absolute = String.raw`C:\pics\a.png`;
+  assert.equal(resolveReadTarget("~/a.png", work), join(homedir(), "a.png"));
+  assert.equal(resolveReadTarget(absolute, work), absolute);
+  assert.equal(resolveReadTarget("img/a.png", work), join(work, "img", "a.png"));
+});
+
+test("字符画下方附外部查看器入口，超链接按终端能力开关", win32Only, () => {
+  const savedLinks = process.env["PI_HYPERLINKS"];
+  const shown = String.raw`D:\work\shots\a.png`;
+  const label = "在外部查看器打开（单击）：";
+  const target = { args: { path: "shots/a.png" }, cwd: String.raw`D:\work` };
+  try {
+    process.env["PI_HYPERLINKS"] = "1";
+    resetCapabilitiesCache();
+    const linkedRender = resolveReadRenderer(builtInMimic().render);
+    const linked = linkedRender(imageResult, {}, theme, renderContext(target)) as Preview;
+    assert.equal(
+      renderedLines(linked)[2],
+      `${label}\x1b]8;;file:///D:/work/shots/a.png\x1b\\${shown}\x1b]8;;\x1b\\`,
+    );
+
+    process.env["PI_HYPERLINKS"] = "0";
+    resetCapabilitiesCache();
+    const plainRender = resolveReadRenderer(builtInMimic().render);
+    const plain = plainRender(imageResult, {}, theme, renderContext(target)) as Preview;
+    assert.equal(renderedLines(plain)[2], label + shown);
+
+    const noArgs = plainRender(imageResult, {}, theme, renderContext({})) as Preview;
+    assert.equal(renderedLines(noArgs).length, 2);
+  } finally {
+    restoreEnv("PI_HYPERLINKS", savedLinks);
     resetCapabilitiesCache();
   }
 });
