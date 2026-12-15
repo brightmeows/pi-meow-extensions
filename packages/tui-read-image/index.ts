@@ -1,20 +1,26 @@
 /**
  * 给 pi 的 Read 工具结果补内联图片渲染（tui-read-image 包，Windows 专属渲染接管）
  *
- * 根因：pi 的内联图像只支持 kitty graphics 与 iTerm2 OSC 1337（上游拒绝 sixel，
- * 见 earendil-works/pi PR #3603），Windows 链路四层凑不出共同语言：pi 只说
- * kitty，ConPTY 实证剥 kitty APC，kitty 穿不过 Windows 宿主；Windows Terminal
- * 1.22+ 只渲染 sixel；herdr 只透传 kitty（默认配置无 sixel 键），read 结果的
- * 图片沦为占位卡。herdr 0.9.5 起 pane 内带 TERM_PROGRAM=herdr，pi-tui 上游据此
- * 无条件判 images=kitty 且不分平台（2026-12-15 实测 pi 1.10.0 返回 kitty），该
- * 判定在 win32 与 ConPTY 现实冲突，探测结果不可采信。pi 1.10.0 起图片占位不再
- * 走各工具的 renderResult：ToolExecutionComponent 自己扫 result.content 的 image
- * block，只要 getCapabilities().images 为真就另挂 kitty Image（预留行高并把 APC
- * 透传给外层终端），read 的渲染槽位拦不住，herdr 加 Windows Terminal 下表现为
- * 成片空行，透传出去的载荷外层终端画不出来。本包因此在 win32 一律接管两层：
- * 先关内建图片能力，再在 read 槽位追加可显示形态。Linux 侧没有 ConPTY：herdr
- * 透传 kitty 到 Ghostty 等 kitty 系宿主全链路是活的，缺的只是探测，强设
- * PI_IMAGE_PROTOCOL=kitty 即可，不需要本包。
+ * 根因：Windows Terminal 加 herdr 加 pi 这条链路两端协议对不上，传输层并没有坏。
+ * pi 的内联图片只支持 kitty graphics 与 iTerm2 OSC 1337（上游拒绝 sixel，见
+ * earendil-works/pi PR #3603，理由是依赖外部工具）；herdr 只实现 kitty graphics
+ * 并转发给外层终端（配置参考与更新日志均无 sixel）；Windows Terminal 1.22 起只
+ * 渲染 sixel，kitty graphics 至今未实现（microsoft/terminal #8389），iTerm2 也不
+ * 支持。传输层：系统自带的 conhost 会整段丢弃 kitty APC 与 sixel DCS，微软随
+ * Windows Terminal 1.22+ 分发、herdr 的 Windows 包也自带的 ConPTY 运行时则逐
+ * 字节透传（逐字节实测见 amanthanvi/noctty 的 windows-vt-conformance；2026-12-16
+ * 实测 herdr 0.9.5 自带 conpty.dll 与 OpenConsole.exe，pane 内 kitty 能力查询发出
+ * 后无回包），瓶颈只在终端画不出来。于是 read 结果的图片沦为占位卡。herdr
+ * 0.9.5 起 pane 内带 TERM_PROGRAM=herdr，pi-tui 上游据此无条件判 images=kitty 且
+ * 不分平台（2026-12-15 实测 pi 1.10.0 返回 kitty），该判定在外层终端不支持
+ * kitty 时与显示现实冲突，探测结果不可采信。pi 1.10.0 起图片占位不再走各工具
+ * 的 renderResult：ToolExecutionComponent 自己扫 result.content 的 image block，
+ * 只要 getCapabilities().images 为真就另挂 kitty Image（预留行高并把 APC 透传
+ * 给外层终端），read 的渲染槽位拦不住，herdr 加 Windows Terminal 下表现为成片
+ * 空行。本包因此在 win32 一律接管两层：先关内建图片能力，再在 read 槽位追加
+ * 可显示形态。Linux 侧没有 ConPTY 这一层：herdr 透传 kitty 到 Ghostty 等 kitty
+ * 系宿主全链路是活的，强设 PI_IMAGE_PROTOCOL=kitty 即可让 pi 原生渲染，不需要
+ * 本包。
  *
  * 关内建图片能力：进程内把 PI_IMAGE_PROTOCOL 默认为 none 并清 pi-tui 探测缓存。
  * 该变量是 pi-tui 的公开环境变量，detectCapabilities 每次都重读，pi 核心随

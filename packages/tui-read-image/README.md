@@ -4,10 +4,11 @@
 
 ## 背景
 
-pi 的内联图像只支持 kitty graphics 与 iTerm2 OSC 1337 两种协议（上游拒绝 sixel，见 earendil-works/pi PR #3603），Windows 全链路四层凑不出共同语言。
-ConPTY 实证剥 kitty APC，kitty 序列穿不过任何 Windows 宿主，而 Windows Terminal 1.22 起只渲染 sixel，herdr 默认配置又只透传 kitty。
-herdr 0.9.5 起 pane 内带 TERM_PROGRAM=herdr，pi-tui 上游据此无条件判 kitty 能手且不分平台，win32 上的探测结果与 ConPTY 现实冲突，不可采信。
-于是 WT 加 herdr 加 pi 的组合下，read 读回的图片永远是一张占位卡。
+pi 的内联图片只支持 kitty graphics 与 iTerm2 OSC 1337 两种协议（上游拒绝 sixel，见 earendil-works/pi PR #3603，理由是依赖外部工具）。
+herdr 只实现 kitty graphics 并转发给外层终端，Windows Terminal 1.22 起只渲染 sixel，kitty graphics 至今未实现（microsoft/terminal #8389）。
+传输层不是瓶颈：系统自带的 conhost 会丢弃 kitty APC 与 sixel DCS，微软随 Windows Terminal 1.22+ 分发、herdr 的 Windows 包也自带的 ConPTY 运行时逐字节透传。
+herdr 0.9.5 起 pane 内带 TERM_PROGRAM=herdr，pi-tui 上游据此无条件判 kitty 能手且不分平台，外层终端不支持 kitty 时探测结果不可采信。
+于是 WT 加 herdr 加 pi 的组合下两端协议对不上，read 读回的图片永远是一张占位卡。
 pi 1.10.0 起图片占位改由工具行组件按终端能力直接挂载，不经 read 的渲染槽位；本包在 win32 进程内关掉 pi 的内联图片能力，再在 read 结果下方补自己的渲染。
 
 Linux 侧没有 ConPTY 这一层，herdr 透传 kitty 到 Ghostty 等 kitty 系宿主全链路是活的，缺的只是探测：在环境里强设 `PI_IMAGE_PROTOCOL=kitty` 即可让 pi 原生渲染，本包在这些环境零行为。
@@ -26,7 +27,7 @@ Linux 侧没有 ConPTY 这一层，herdr 透传 kitty 到 Ghostty 等 kitty 系�
 | 环境变量 | 作用 |
 |---|---|
 | `PI_READ_IMAGE=off` | 完全禁用本包渲染，回到内建占位 |
-| `PI_READ_IMAGE_SIXEL=1` | 在 herdr 会话内也尝试 sixel（herdr 的 sixel 透传未证实，实验位） |
+| `PI_READ_IMAGE_SIXEL=1` | 在 herdr 会话内也尝试 sixel。herdr 官方只实现 kitty，sixel 透传没有实现依据，此开关仅作实验位 |
 | `PI_IMAGE_PROTOCOL` | pi 的公开变量，本包不覆盖：win32 下未设置时由本包在进程内默认为 `none`，显式设置则原样尊重 |
 
 pi settings 的 `terminal.images` 指定具体协议时以 settings 为准，优先于上表的进程内默认值。
@@ -39,7 +40,7 @@ pi settings 的 `terminal.images` 指定具体协议时以 settings 为准，优
 |---|---|
 | Windows Terminal 直连，装 Sixel 模块 | sixel 真像素 |
 | Windows Terminal 直连，无 Sixel 模块 | half-block |
-| Windows Terminal 加 herdr 加 nushell | half-block |
+| Windows Terminal 加 herdr 加 nushell | half-block。WT 不实现 kitty，herdr 不实现 sixel，两端没有共同协议 |
 | Linux 加 kitty 系宿主 | 本包零行为，走 `PI_IMAGE_PROTOCOL=kitty` 原生渲染 |
 
 ## 安装
