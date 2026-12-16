@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.3.0](https://github.com/brightmeows/pi-meow-extensions/compare/pi-tui-read-image-v0.2.2...pi-tui-read-image-v0.3.0) (2026-12-15)
+
+
+### Features
+
+* **tui-read-image:** 字符画下方附外部查看器入口 ([ce2be8c](https://github.com/brightmeows/pi-meow-extensions/commit/ce2be8c284772ced14d769b4528030b9daa7f319))
+* **tui-read-image:** 字符画下方附外部查看器入口 ([671a6ce](https://github.com/brightmeows/pi-meow-extensions/commit/671a6ce4733fba4ed86fd2f07c605771c22a0945))
+
+
+### Bug Fixes
+
+* **tui-read-image:** 对齐 pi 1.10.0 渲染契约并关闭内建 kitty 占位 ([b4f69a1](https://github.com/brightmeows/pi-meow-extensions/commit/b4f69a10e6ab83305905145901ceebe6acdab6b7))
+* **tui-read-image:** 对齐 pi 1.10.0 渲染契约并关闭内建 kitty 占位 ([9de8c1d](https://github.com/brightmeows/pi-meow-extensions/commit/9de8c1d30379140c5e3fba455c2c495d0f374d09))
+* **tui-read-image:** 显式声明原生图片协议时整体让位 ([284d34f](https://github.com/brightmeows/pi-meow-extensions/commit/284d34fde91ca4004b75d17d90bdc3a912508eec))
+
 ## [0.2.2](https://github.com/brightmeows/pi-meow-extensions/compare/pi-tui-read-image-v0.2.1...pi-tui-read-image-v0.2.2) (2026-12-15)
 
 
