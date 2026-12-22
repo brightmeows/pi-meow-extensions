@@ -78,4 +78,5 @@ brightmeows 的 pi 扩展 monorepo：`packages/` 下每目录一个独立发布�
 
 ## 仓库与镜像
 
-- GitHub 主仓 brightmeows/pi-meow-extensions，Codeberg 镜像同名；本地双远端，push 后 `git push codeberg main` 同步
+- GitHub 主仓 brightmeows/pi-meow-extensions，Codeberg 镜像同名；同步走 mirror.yml（push main 触发，每日 cron 兜底），本地只配 origin，不手推
+- 主分支推送之外的 ref（如发版后补打的 tag）不会被在跑的 mirror 带走：dispatch `gh workflow run mirror.yml` 补推，或等次日 cron
