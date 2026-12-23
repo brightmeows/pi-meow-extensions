@@ -12,7 +12,7 @@
  *   补全读 isInSlashCommandContext / extractAtPrefix），所以染色不影响触发。
  *
  * 着色条件实时复用 pi 识别规则（每次 render 重算，编辑破坏结构时自动取消染色）：
- * - / 命令：行首（trimStart 后）的首个 / —— 对应 pi isInSlashCommandContext
+ * - / 命令：首逻辑行（trimStart 后）的首个 / —— 对应 pi isInSlashCommandContext
  *   （editor.js: cursorLine===0 且光标前文本 trimStart 以 / 开头）
  * - @ 引用：每个 token 开头（空白分隔）的 @ —— 对应 pi extractAtPrefix
  *   （autocomplete.js: 光标前文本最后 token 以 @ 开头）。本扩展对所有 @ 引用
@@ -26,8 +26,10 @@
  *   用 public 的 disableSubmit / isShowingAutocomplete，无 private 依赖。
  *
  * 实现原理（重写 render，在纯文本层着色）：
- * - pi 的 render 调 private layoutText 拿 layoutLines[{text 纯文本, hasCursor,
- *   cursorPos?}]，text 无 ANSI（cursorPos 按纯文本 index 计算）。
+ * - pi 1.11 render 用 private getVisualLayout(width) 拿缓存布局（rows 含
+ *   logicalLine/startCol/text），再经 private layoutRows(layout, start, end,
+ *   cursorRow) 取可见行 [{text 纯文本, hasCursor, cursorPos?}]，text 无 ANSI
+ *   （cursorPos 按可见行内 index 计算）；findCurrentVisualLine 定位光标行。
  * - 本扩展复制 pi 的 render 主体（padding/scroll/着色/autocomplete-list），
  *   但把“光标注入 + 着色”合并为一次 grapheme 遍历：每个字符判断是否光标位、
  *   是否标记符，光标位用 renderFakeCursor() 包裹（1.2.0 起公开导出，OSC 标记
@@ -41,7 +43,7 @@
  *   render 中同步维护（滚动状态 scrollOffset 仍由本实现管理）。
  *
  * ═══════════════════════════════════════════════════════════════════════
- * ⚠️ API 依赖风险（1.2.0 复核，2026-10-13；跨 pi 升级必须复核）
+ * ⚠️ API 依赖风险（1.11.0 复核，2026-12-23；跨 pi 升级必须复核）
  * ═══════════════════════════════════════════════════════════════════════
  * 🟢 公开 / protected API（0.85 起）：
  *    - renderTopBorder(width, hiddenLineCount) / renderBottomBorder：protected 子类
@@ -52,15 +54,19 @@
  *      showHardwareCursor 设置剥除（用硬件光标）或替换为反白；1.2.0 前编辑器
  *      硬编码 \x1b[7m 不受该设置管辖，本扩展必须用它而非硬编码反白。
  * 🔴 private 字段访问（as unknown as 绕过类型检查）：
- *    - layoutText(width)          → 纯文本 layoutLines（着色定位的基础）。pi 未提供
- *      精确到字符级的公开着色 API——官方 rainbow-editor 示例的 render 后处理只能
- *      对渲染结果做正则级替换，无法按源码位置着色 + 与光标反白合成。
+ *    - getVisualLayout(width) / layoutRows(layout, start, end, cursorRow) /
+ *      findCurrentVisualLine(layout) → 1.11 起替代 layoutText 的布局与光标行
+ *      定位（着色基础）。pi 未提供精确到字符级的公开着色 API——官方
+ *      rainbow-editor 示例的 render 后处理只能对渲染结果做正则级替换，无法按
+ *      源码位置着色 + 与光标反白合成。
  *    - lastWidth / scrollOffset   → 布局宽度与滚动状态（render 计算用）
  *    - autocompleteState / autocompleteList → 补全菜单渲染（autocompleteList 可选）
  *    - renderedVisibleLineCount / renderedAutocompleteHeight（0.85 起，写）→ 鼠标命中
  *    pi 若重命名/重构这些 private 成员，本扩展会断，需同步修复。
  * 🟡 render 逻辑复制：光标注入 + 着色 + autocomplete-list 约 70 行复制自
- *    pi-tui editor.js render()（1.2.0 对齐），pi 改 render 本扩展要同步。
+ *    pi-tui editor.js render()（1.11.0 对齐），pi 改 render 本扩展要同步。
+ *    1.11 起 @ 文件补全选中后由 pi 移除 @ 并插入纯路径，着色只作用于仍在
+ *    文本里的 @ token。
  * 🟢 颜色固定 ANSI 标准色：pi 的 EditorTheme 仅含 borderColor/selectList，
  *    无 semantic fg()，故用固定 \x1b[33m/\x1b[34m（不随主题变）。颜色常量集中
  *    在文件顶部，便于调整。
@@ -108,7 +114,11 @@ function firstGrapheme(s: string): string {
 
 // ─── pi-tui Editor 的 private 成员视图（绕过类型检查访问内部状态） ───
 interface EditorInternals {
-  layoutText: (width: number) => LayoutLine[];
+  getVisualLayout: (width: number) => VisualLayout;
+  layoutRows: (
+    ...args: [layout: VisualLayout, start: number, end: number, cursorRow: number]
+  ) => LayoutLine[];
+  findCurrentVisualLine: (layout: VisualLayout) => number;
   lastWidth: number;
   scrollOffset: number;
   renderedVisibleLineCount: number;
@@ -117,7 +127,19 @@ interface EditorInternals {
   autocompleteList: { render: (width: number) => string[] } | null | undefined;
 }
 
-/** 单行结构（layoutText 返回值）：纯文本 + 光标位置（非光标行无 cursorPos）。 */
+/** 视觉行（getVisualLayout 返回值的 rows 元素），只声明本扩展用到的字段。 */
+interface VisualRow {
+  logicalLine: number;
+  startCol: number;
+  text: string;
+}
+
+/** 视觉布局（getVisualLayout 返回值），只声明本扩展用到的 rows 字段。 */
+interface VisualLayout {
+  rows: VisualRow[];
+}
+
+/** 可见行结构（layoutRows 返回值）：纯文本 + 光标位置（非光标行无 cursorPos）。 */
 interface LayoutLine {
   text: string;
   hasCursor: boolean;
@@ -268,29 +290,32 @@ class SlashAtHighlightEditor extends CustomEditor {
   override render(width: number): string[] {
     const self = this as unknown as EditorInternals;
 
-    // ── 以下复制自 pi-tui editor.js render()（0.85.1），displayText 生成换成本扩展的着色版本 ──
+    // ── 以下复制自 pi-tui editor.js render()（1.11.0），displayText 生成换成本扩展的着色版本 ──
     const maxPadding = Math.max(0, Math.floor((width - 1) / 2));
     const paddingX = Math.min(this.getPaddingX(), maxPadding);
     const contentWidth = Math.max(1, width - paddingX * 2);
     const layoutWidth = Math.max(1, contentWidth - (paddingX ? 0 : 1));
     self.lastWidth = layoutWidth;
 
-    const layoutLines = self.layoutText(layoutWidth);
+    const layout = self.getVisualLayout(layoutWidth);
+    const rowCount = layout.rows.length;
 
     const maxVisibleLines = Math.max(5, Math.floor(this.tui.terminal.rows * 0.3));
-    let cursorLineIndex = layoutLines.findIndex((line) => line.hasCursor);
-    if (cursorLineIndex === -1) {
-      cursorLineIndex = 0;
-    }
+    const cursorLineIndex = self.findCurrentVisualLine(layout);
     if (cursorLineIndex < self.scrollOffset) {
       self.scrollOffset = cursorLineIndex;
     } else if (cursorLineIndex >= self.scrollOffset + maxVisibleLines) {
       self.scrollOffset = cursorLineIndex - maxVisibleLines + 1;
     }
-    const maxScrollOffset = Math.max(0, layoutLines.length - maxVisibleLines);
+    const maxScrollOffset = Math.max(0, rowCount - maxVisibleLines);
     self.scrollOffset = Math.max(0, Math.min(self.scrollOffset, maxScrollOffset));
 
-    const visibleLines = layoutLines.slice(self.scrollOffset, self.scrollOffset + maxVisibleLines);
+    const visibleLines = self.layoutRows(
+      layout,
+      self.scrollOffset,
+      self.scrollOffset + maxVisibleLines,
+      cursorLineIndex,
+    );
     self.renderedVisibleLineCount = visibleLines.length;
 
     const result: string[] = [];
@@ -302,8 +327,9 @@ class SlashAtHighlightEditor extends CustomEditor {
 
     // 内容行：着色 + 光标统一遍历
     const emitCursorMarker = this.focused;
-    let isFirstContentLine = true;
-    for (const layoutLine of visibleLines) {
+    for (let i = 0; i < visibleLines.length; i++) {
+      const layoutLine = visibleLines[i]!;
+      const row = layout.rows[self.scrollOffset + i];
       const {
         displayText,
         width: lineVisibleWidth,
@@ -313,9 +339,8 @@ class SlashAtHighlightEditor extends CustomEditor {
         hasCursor: layoutLine.hasCursor,
         cursorPos: layoutLine.cursorPos,
         emitMarker: emitCursorMarker,
-        isFirstLine: isFirstContentLine,
+        isFirstLine: row?.logicalLine === 0 && row.startCol === 0,
       });
-      isFirstContentLine = false;
       const cursorInPadding = cursorAtEnd && lineVisibleWidth > contentWidth && paddingX > 0;
       const padding = " ".repeat(Math.max(0, contentWidth - lineVisibleWidth));
       const lineRightPadding = cursorInPadding ? rightPadding.slice(1) : rightPadding;
@@ -323,7 +348,7 @@ class SlashAtHighlightEditor extends CustomEditor {
     }
 
     // 底 border（含向下滚动指示）
-    const linesBelow = layoutLines.length - (self.scrollOffset + visibleLines.length);
+    const linesBelow = rowCount - (self.scrollOffset + visibleLines.length);
     result.push(this.renderBottomBorder(width, linesBelow));
 
     // 补全菜单（激活时追加在底 border 之后），同步鼠标命中测试所需高度
@@ -368,8 +393,9 @@ export default function (pi: ExtensionAPI) {
 /**
  * 探测 pi-tui Editor 的内部结构是否满足本扩展所需（跨版本自检）。
  *
- * 必需项（对齐 0.85.1）：
- * - layoutText：原型方法，纯文本布局，着色定位的基础
+ * 必需项（对齐 1.11.0）：
+ * - getVisualLayout / layoutRows / findCurrentVisualLine：原型方法，纯文本布局、
+ *   可见行与光标行定位，着色的基础
  * - renderTopBorder / renderBottomBorder：0.85 起的 protected 边框方法，本扩展直接调用
  * - lastWidth / scrollOffset / autocompleteState：构造期字段，滚动与补全菜单状态
  *
@@ -381,7 +407,9 @@ export default function (pi: ExtensionAPI) {
 function checkEditorInternals(editor: SlashAtHighlightEditor): boolean {
   const self = editor as unknown as Record<string, unknown>;
   return (
-    typeof self["layoutText"] === "function" &&
+    typeof self["getVisualLayout"] === "function" &&
+    typeof self["layoutRows"] === "function" &&
+    typeof self["findCurrentVisualLine"] === "function" &&
     typeof self["renderTopBorder"] === "function" &&
     typeof self["renderBottomBorder"] === "function" &&
     "lastWidth" in self &&
