@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.2](https://github.com/brightmeows/pi-meow-extensions/compare/pi-tui-editor-input-tweaks-v0.1.1...pi-tui-editor-input-tweaks-v0.1.2) (2026-12-23)
+
+
+### Bug Fixes
+
+* **tui-editor-input-tweaks:** 适配 pi 1.11.0 编辑器内部布局 ([9a9bea0](https://github.com/brightmeows/pi-meow-extensions/commit/9a9bea0c41742bb0bf2fb0304108a571db960bfc))
+
 ## [0.1.1](https://github.com/brightmeows/pi-meow-extensions/compare/pi-tui-editor-input-tweaks-v0.1.0...pi-tui-editor-input-tweaks-v0.1.1) (2026-11-20)
 
 
