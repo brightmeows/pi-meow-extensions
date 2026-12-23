@@ -39,7 +39,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: publish packages missing from the registry
         run: |
-          set -euo pipefail
+          set -uo pipefail
+          failed=()
           for dir in packages/*/; do
             name=$(node -p "require('./$dir/package.json').name")
             version=$(node -p "require('./$dir/package.json').version")
@@ -47,6 +48,23 @@ jobs:
               echo "$name@$version 已在 registry，跳过"
               continue
             fi
-            echo "publishing $name@$version"
-            (cd "$dir" && npm stage publish --access public --provenance)
+            echo "staging $name@$version"
+            status=0
+            output=$(cd "$dir" && npm stage publish --access public --provenance 2>&1) || status=$?
+            printf '%s\n' "$output"
+            if ((status == 0)); then
+              continue
+            fi
+            # 暂存版本在 npm view 中不可见，但占用版本号；重复 stage 返回 409，视为已在暂存区。
+            if grep -Fq 'npm error code E409' <<<"$output" &&
+              grep -Fq 'Cannot stage previously published version' <<<"$output"; then
+              echo "$name@$version 已存在暂存或已发布版本，跳过"
+              continue
+            fi
+            echo "::error::暂存 $name@$version 失败（exit $status）"
+            failed+=("$name@$version")
           done
+          if ((${#failed[@]} > 0)); then
+            echo "::error::以下包暂存失败：${failed[*]}"
+            exit 1
+          fi
