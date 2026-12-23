@@ -20,7 +20,9 @@ pi install npm:@brightmeows/pi-tui-editor-input-tweaks
 
 ## 版本敏感性
 
-渲染主体按 pi 编辑器内部结构等价重写（grapheme 遍历、假光标注入、鼠标命中计数），跨 pi 升级必须实测复核。当前实测 pi 1.6.0。
+渲染主体按 pi 编辑器内部结构等价重写（grapheme 遍历、假光标注入、鼠标命中计数），跨 pi 升级必须实测复核。当前实测 pi 1.11.0。
+
+pi 1.11 起 `@` 文件补全选中后会移除 `@` 并插入纯路径，着色只作用于文本中仍保留的 `@` token。
 
 ## License
 
