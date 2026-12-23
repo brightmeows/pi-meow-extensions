@@ -51,6 +51,7 @@ brightmeows 的 pi 扩展 monorepo：`packages/` 下每目录一个独立发布�
 - 维护者在 npm 包页 Staged publishes 区或 `npm stage approve <stage-id>` 过 2FA 批准后才公开；direct publish 授权不勾选，保持 CI 仅持暂存权
 - 合并 release PR 通常不自动触发 release workflow：release PR 的 head commit 由 GITHUB_TOKEN 创建，push 事件被防循环规则跳过
 - 手动 `gh workflow run release.yml` 兜底；dispatch 时 publish job 强制执行，registry 已有的版本自动跳过
+- npm-publish 逐包处理：`npm view` 查不到且 stage 返回 409 已存在版本时视为待批准暂存并跳过；单包失败记录后继续其余包，循环结束再汇总退出 1
 - 新包首发先在 npm 包页绑 Trusted Publisher（org、repo、workflow filename 三字段精确匹配，environment 留空）
 - token 直发已被 npm 2026-07 政策卡 OTP，两段式是绕行正路
 - 暂存不存在的包会产生公开可见的 `0.0.0-stage` 占位版本，属正常行为，批准或丢弃都在包页 Staged publishes 区操作
