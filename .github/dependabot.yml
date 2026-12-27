@@ -13,10 +13,6 @@ updates:
     open-pull-requests-limit: 20
     commit-message:
       prefix: "ci"
-    groups:
-      github-actions:
-        patterns:
-          - "*"
 
   - package-ecosystem: "npm"
     directory: "/"
@@ -35,7 +31,3 @@ updates:
       # 自动升级只会被检查拦下，改随 pi 升级手动同步
       - dependency-name: "@earendil-works/*"
       - dependency-name: "typebox"
-    groups:
-      npm:
-        patterns:
-          - "*"
