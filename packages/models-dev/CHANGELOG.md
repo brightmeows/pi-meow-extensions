@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.2.0](https://github.com/brightmeows/pi-meow-extensions/compare/pi-models-dev-v0.1.1...pi-models-dev-v0.2.0) (2026-12-28)
+
+
+### Features
+
+* **models-dev:** 配置支持 compat 覆盖 ([0a2d5fd](https://github.com/brightmeows/pi-meow-extensions/commit/0a2d5fd9d98e2abba1b81bf8650da220bbdb3be7))
+* **models-dev:** 配置支持 compat 覆盖 ([28772de](https://github.com/brightmeows/pi-meow-extensions/commit/28772dec156b999fd212f5391090c493096839f3))
+
 ## [0.1.1](https://github.com/brightmeows/pi-meow-extensions/compare/pi-models-dev-v0.1.0...pi-models-dev-v0.1.1) (2026-11-20)
 
 

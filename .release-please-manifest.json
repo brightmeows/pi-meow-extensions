@@ -5,7 +5,7 @@
   "packages/git-hooks": "0.2.0",
   "packages/herdr-blocked": "0.1.1",
   "packages/inline-context": "0.1.1",
-  "packages/models-dev": "0.1.1",
+  "packages/models-dev": "0.2.0",
   "packages/skill-reminders": "0.1.1",
   "packages/subdir-agents-md": "0.1.1",
   "packages/tui-editor-input-tweaks": "0.1.2",
