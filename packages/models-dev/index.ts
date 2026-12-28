@@ -11,7 +11,7 @@
  *
  * 编排（async factory，入口 await 保证顺序）：读配置 → 遍历 provider →
  * 配置过滤（disabled）→ 协议判定 → 配置救活/覆盖 → 模型映射（含模型级
- * disabled 过滤与内建 compat 合并）→ env 守卫 → 按内建重名分流注册。
+ * disabled 过滤、配置 compat 叠加与内建 compat 合并）→ env 守卫 → 按内建重名分流注册。
  *
  * 注册分流（2026-10-03，M2-hybrid）：pi 1.0 原生注册是顶层替换，注册原生
  * provider 会顶掉同名内建（含 OAuth 登录与目录合成），故与内建重名的 id

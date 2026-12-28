@@ -27,6 +27,7 @@
  * - provider.api/provider.baseUrl 覆盖判定结果；api+baseUrl 双写可救活
  *   被跳过的 provider（Q6）；disabled 过滤（Q5）
  * - 模型级 api/baseUrl/name 覆盖与 disabled 过滤同理
+ * - provider/模型级 compat 覆盖合并进 pi 模型 compat（用户 > 内建 > 扩展推断）
  *
  * 定价：cost.tiers 分级定价映射（D9）——models.dev `tiers`（阈值在
  * tier.size）优先，旧形式 `context_over_200k` 转 inputTokensAbove: 200000
@@ -186,21 +187,14 @@ export interface BuiltinCompatSource {
   thinkingLevelMap?: object | undefined;
 }
 
-/** 合并 compat：内建显式键优先（官方针对端点调校），扩展只补内建缺失的键 */
-function mergeCompat(
-  extension: object | undefined,
-  builtin: object | undefined,
-): Record<string, unknown> | undefined {
+/** 合并 compat 层：后层显式键优先（undefined 跳过），全空返回 undefined */
+function mergeCompat(...layers: (object | undefined)[]): Record<string, unknown> | undefined {
   const merged: Record<string, unknown> = {};
-  if (extension) {
-    for (const [key, value] of Object.entries(extension) as [string, unknown][]) {
-      if (value !== undefined) {
-        merged[key] = value;
-      }
+  for (const layer of layers) {
+    if (!layer) {
+      continue;
     }
-  }
-  if (builtin) {
-    for (const [key, value] of Object.entries(builtin) as [string, unknown][]) {
+    for (const [key, value] of Object.entries(layer) as [string, unknown][]) {
       if (value !== undefined) {
         merged[key] = value;
       }
@@ -277,6 +271,8 @@ export function mapModel(
   const compat = mergeCompat(
     effortValues ? { supportsReasoningEffort: true } : undefined,
     builtin?.compat,
+    options?.provider?.compat,
+    modelOv?.compat,
   );
 
   // 端点：模型配置 > provider 配置 > 数据模型级 api（展开 ${ENV}）> 判定 baseUrl

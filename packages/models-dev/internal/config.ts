@@ -10,6 +10,8 @@
  * - provider 级 api+baseUrl 双写 → 救活被协议判定跳过的 provider
  *   （用户显式指定 = 用户承担协议正确性）；单写其一仅覆盖已注册者属性
  * - api → 覆盖协议；baseUrl → 覆盖端点；name → 覆盖显示名
+ * - compat → 合并进 pi 模型 compat 覆盖（模型级 > provider 级 > 扩展推断/内建适配），
+ *   用于补 models.dev 缺位的端点差异（如 Command Code 的 sendSessionAffinityHeaders）
  * - 引用未知 provider/模型 id → 忽略（对齐 pi modelOverrides 语义）
  *
  * 失效模式（D16）：文件不存在 → 无配置（行为与现状一致）；JSON 语法错或
@@ -37,12 +39,16 @@ const API_VALUES = [
 
 const ApiSchema = Type.Union(API_VALUES.map((v) => Type.Literal(v)));
 
+/** 模型 compat 覆盖（字段按模型 api 类型解释，不在此重复列出全集） */
+const CompatSchema = Type.Record(Type.String(), Type.Unknown());
+
 const ModelOverrideSchema = Type.Object(
   {
     disabled: Type.Optional(Type.Boolean()),
     api: Type.Optional(ApiSchema),
     baseUrl: Type.Optional(Type.String({ minLength: 1 })),
     name: Type.Optional(Type.String({ minLength: 1 })),
+    compat: Type.Optional(CompatSchema),
   },
   { additionalProperties: false },
 );
@@ -54,6 +60,7 @@ const ProviderOverrideSchema = Type.Object(
     disabled: Type.Optional(Type.Boolean()),
     api: Type.Optional(ApiSchema),
     baseUrl: Type.Optional(Type.String({ minLength: 1 })),
+    compat: Type.Optional(CompatSchema),
     models: Type.Optional(ModelOverrideRecordSchema),
   },
   { additionalProperties: false },
@@ -76,6 +83,7 @@ export interface ModelOverride {
   api?: ApiValue;
   baseUrl?: string;
   name?: string;
+  compat?: Record<string, unknown>;
 }
 
 /** 用户配置中的 provider 级覆盖 */
@@ -83,6 +91,7 @@ export interface ProviderOverride {
   disabled?: boolean;
   api?: ApiValue;
   baseUrl?: string;
+  compat?: Record<string, unknown>;
   models?: Record<string, ModelOverride>;
 }
 
