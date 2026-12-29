@@ -7,6 +7,8 @@ models.dev 模型目录导入：协议感知注册、用户配置过滤与覆盖
 - 拉取 models.dev 目录（24 小时缓存，离线守卫与刷新合流），按协议判定注册 provider 与模型
 - 与内建重名的 provider 走 legacy 注册保留内建 auth 与登录，并按 `id|api` 合并内建 compat 与档位映射；非重名走原生注册，接平台刷新与持久化
 - 用户配置 `~/.pi/agent/models-dev.json`（不存在按全量注册运行）：provider 与模型级 `disabled` 黑名单、`api`/`baseUrl`/`name` 覆盖、`compat` 覆盖、救活被协议判定跳过的 provider
+- Command Code 会话头兜底：`before_provider_headers` 为 `commandcode` 请求补 `CommandCode-Session-Id`（取当前 session id），
+  覆盖 pi 1.12.0 在 compaction / branch summarization 的 `cacheRetention: "none"` 路径丢弃 session affinity 头导致的 `400 session_id_required`
 
 优先级：pi 原生 `models.json` 中显式声明的 provider 受保护（本扩展跳过），模型级 `modelOverrides` 直接生效。
 

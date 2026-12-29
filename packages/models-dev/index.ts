@@ -33,6 +33,15 @@
  * 弃用 ctx.ui.notify——notify info 与 pi 默认提示共用 chat 状态行单槽，背靠背
  * 原位覆写互挤；文案用直白中文（避开原生/legacy 黑话），显示 8 秒后自动清除；
  * 详见 mountSummaryWidget 处的注释。
+ *
+ * 会话头兜底（2026-12-29）：Command Code 自 2026-12-23 起要求
+ * /chat/completions、/responses、/messages 携带会话 ID；pi 1.12.0 的
+ * openai-completions/anthropic-messages 在 cacheRetention: "none" 时把
+ * cacheSessionId 置空，compat.sendSessionAffinityHeaders 不生效，而
+ * compaction 与 branch summarization 固定 cacheRetention: "none"，摘要请求
+ * 必然 400 session_id_required。扩展通过 before_provider_headers 为 commandcode
+ * 请求补齐 CommandCode-Session-Id（取 sessionManager.getSessionId()），
+ * 同时覆盖主请求与摘要请求；见 internal/session-header.ts。
  */
 
 import type { ExtensionAPI, ProviderModelConfig } from "@earendil-works/pi-coding-agent";
@@ -58,6 +67,7 @@ import {
   type BuiltinCompatSource,
   type ResolvedProvider,
 } from "./internal/mapping.ts";
+import { applyCommandCodeSessionHeader } from "./internal/session-header.ts";
 
 /** 内建 provider 的适配索引（id|api → compat/档位），供 mapModel 合并；仅重名 provider 构建 */
 function buildBuiltinCompatIndex(pid: BuiltinProvider): Map<string, BuiltinCompatSource> {
@@ -160,7 +170,16 @@ function mountSummaryWidget(
   });
 }
 
+/** 为 Command Code Provider API 请求补齐会话头（兜底 pi 在 cacheRetention: none 时丢弃 session affinity 头） */
+function installCommandCodeSessionHeaderHook(pi: ExtensionAPI): void {
+  pi.on("before_provider_headers", (event, ctx) => {
+    applyCommandCodeSessionHeader(event.headers, ctx.model, ctx.sessionManager.getSessionId());
+  });
+}
+
 export default async function (pi: ExtensionAPI) {
+  installCommandCodeSessionHeaderHook(pi);
+
   const registry = await fetchWithCache();
   if (!registry) {
     return;
