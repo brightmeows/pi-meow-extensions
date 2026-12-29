@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.2.1](https://github.com/brightmeows/pi-meow-extensions/compare/pi-models-dev-v0.2.0...pi-models-dev-v0.2.1) (2026-12-29)
+
+
+### Bug Fixes
+
+* **models-dev:** 补齐 Command Code 请求会话头 ([cb877a0](https://github.com/brightmeows/pi-meow-extensions/commit/cb877a0397bd6370e070c9bc2c316135addda08d))
+* **models-dev:** 补齐 Command Code 请求会话头 ([c2267f6](https://github.com/brightmeows/pi-meow-extensions/commit/c2267f6656d44806d85b94061db7daf777176aa6))
+
 ## [0.2.0](https://github.com/brightmeows/pi-meow-extensions/compare/pi-models-dev-v0.1.1...pi-models-dev-v0.2.0) (2026-12-28)
 
 
