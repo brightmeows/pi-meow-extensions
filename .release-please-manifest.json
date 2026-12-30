@@ -1,6 +1,7 @@
 {
   "packages/aliases": "0.1.1",
   "packages/ask-user-question": "0.1.1",
+  "packages/codemode-output": "0.0.0",
   "packages/git-attribution": "0.1.1",
   "packages/git-hooks": "0.2.0",
   "packages/herdr-blocked": "0.1.1",

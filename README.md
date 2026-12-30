@@ -8,6 +8,7 @@ brightmeows 的 [Pi Coding Agent](https://pi.dev) 扩展集合：`packages/` 下
 | --- | --- | --- |
 | [`@brightmeows/pi-aliases`](./packages/aliases) | aliases | 斜杠命令别名 |
 | [`@brightmeows/pi-ask-user-question`](./packages/ask-user-question) | ask-user-question | 结构化问卷工具（上游 fork，题数上限移除） |
+| [`@brightmeows/pi-codemode-output`](./packages/codemode-output) | codemode-output | codemode 输出上限可配置覆盖 |
 | [`@brightmeows/pi-tui-editor-input-tweaks`](./packages/tui-editor-input-tweaks) | tui-editor-input-tweaks | 编辑器输入增强：标记符着色与补全停留 |
 | [`@brightmeows/pi-tui-esc-hold`](./packages/tui-esc-hold) | tui-esc-hold | Esc 防误触：双击或长按才中断 |
 | [`@brightmeows/pi-git-attribution`](./packages/git-attribution) | git-attribution | agent 提交自动署名 |

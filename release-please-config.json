@@ -9,6 +9,9 @@
     "packages/ask-user-question": {
       "component": "pi-ask-user-question"
     },
+    "packages/codemode-output": {
+      "component": "pi-codemode-output"
+    },
     "packages/git-attribution": {
       "component": "pi-git-attribution"
     },
