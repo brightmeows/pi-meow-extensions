@@ -2,7 +2,7 @@
   "name": "pi-meow-extensions",
   "version": "0.0.0",
   "private": true,
-  "description": "brightmeows 的 pi coding agent 扩展集合，14 个独立 npm 包",
+  "description": "brightmeows 的 pi coding agent 扩展集合，16 个独立 npm 包",
   "license": "MIT",
   "type": "module",
   "scripts": {
@@ -13,7 +13,7 @@
     "format": "oxfmt",
     "format:check": "oxfmt --check",
     "prepare": "chmod +x .githooks/pre-commit && git config core.hooksPath .githooks",
-    "test": "node --test packages/ask-user-question packages/git-attribution packages/models-dev packages/tui-read-image"
+    "test": "node --test packages/ask-user-question packages/codemode-output packages/git-attribution packages/models-dev packages/tui-read-image"
   },
   "devDependencies": {
     "@earendil-works/pi-ai": "1.11.0",

@@ -1,0 +1,36 @@
+{
+  "name": "@brightmeows/pi-codemode-output",
+  "version": "0.0.0",
+  "description": "codemode 输出上限覆盖：按设置注入默认 max_output_tokens",
+  "keywords": [
+    "codemode",
+    "pi-package"
+  ],
+  "homepage": "https://github.com/brightmeows/pi-meow-extensions/tree/main/packages/codemode-output#readme",
+  "bugs": {
+    "url": "https://github.com/brightmeows/pi-meow-extensions/issues"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/brightmeows/pi-meow-extensions.git",
+    "directory": "packages/codemode-output"
+  },
+  "files": [
+    "**/*.ts",
+    "!**/*.test.ts"
+  ],
+  "type": "module",
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": "*"
+  },
+  "pi": {
+    "extensions": [
+      "./index.ts"
+    ]
+  }
+}
