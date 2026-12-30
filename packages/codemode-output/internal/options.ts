@@ -1,5 +1,5 @@
-/** Pi codemode 默认输出上限 10000 的两倍。 */
-export const DEFAULT_MAX_OUTPUT_TOKENS = 20_000;
+/** 默认 codemode 输出上限：2^18（262144），Pi 默认 10000 的约 26 倍。 */
+export const DEFAULT_MAX_OUTPUT_TOKENS = 2 ** 18;
 
 const OPTIONS_PREFIX = "// @options:";
 

@@ -16,12 +16,12 @@ Pi settings 顶层配置（`~/.pi/agent/settings.json` 或项目 `.pi/settings.j
 ```json
 {
   "codemodeOutput": {
-    "maxOutputTokens": 20000
+    "maxOutputTokens": 262144
   }
 }
 ```
 
-`maxOutputTokens` 需为正安全整数；缺省或非法回退 20000。每次 `tool_call` 读取当前 `pi.getSettings()`，修改后按 Pi settings 生效时机（`/reload` 或重启）生效。
+`maxOutputTokens` 需为正安全整数；缺省或非法回退 262144（2^18）。每次 `tool_call` 读取当前 `pi.getSettings()`，修改后按 Pi settings 生效时机（`/reload` 或重启）生效。
 
 ## 安装
 

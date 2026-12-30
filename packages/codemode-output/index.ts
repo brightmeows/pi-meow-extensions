@@ -7,7 +7,7 @@
  * 确定性注入默认 `max_output_tokens`。
  *
  * 配置：Pi settings 顶层 `codemodeOutput.maxOutputTokens`，正安全整数，缺省或非法
- * 回退 20000（Pi 默认 10000 的两倍）。
+ * 回退 2^18（262144）。
  * 语义：无 `@options` 首行时前置一行；已有 `@options` 但无 `max_output_tokens`
  * 时只补该字段并保留其余字段；已有 `max_output_tokens`、`@options` 非法或空脚本
  * 原样放行，交 Pi 原解析和报错。

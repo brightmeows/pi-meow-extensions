@@ -54,5 +54,5 @@ test("getSettings 抛错时回退默认值", () => {
   assert.ok(handler);
   const event: TestEvent = { toolName: "codemode", input: { code: "return 1;" } };
   handler(event);
-  assert.equal(event.input["code"], '// @options: {"max_output_tokens": 20000}\nreturn 1;');
+  assert.equal(event.input["code"], '// @options: {"max_output_tokens": 262144}\nreturn 1;');
 });
