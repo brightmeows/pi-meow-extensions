@@ -1,6 +1,6 @@
 {
   "name": "@brightmeows/pi-codemode-output",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "codemode 输出上限覆盖：按设置注入默认 max_output_tokens",
   "keywords": [
     "codemode",

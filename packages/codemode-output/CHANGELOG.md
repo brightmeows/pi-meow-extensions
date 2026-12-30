@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.1](https://github.com/brightmeows/pi-meow-extensions/compare/pi-codemode-output-v0.1.0...pi-codemode-output-v0.1.1) (2026-12-30)
+
+
+### Bug Fixes
+
+* **codemode-output:** 保留已有 [@options](https://github.com/options) 行首缩进 ([0355d30](https://github.com/brightmeows/pi-meow-extensions/commit/0355d30dcb3ec394d7dadb7511d0567bc2c39901))
+* **codemode-output:** 保留已有 [@options](https://github.com/options) 行首缩进 ([45722a5](https://github.com/brightmeows/pi-meow-extensions/commit/45722a513305e7fe0145e6cdd857bc61f6b4c97a))
+
 ## 0.1.0 (2026-12-30)
 
 
