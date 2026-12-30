@@ -41,7 +41,8 @@ export function applyDefaultMaxOutputTokens(code: string, maxOutputTokens: numbe
   }
   options["max_output_tokens"] = maxOutputTokens;
   const cr = firstRaw.endsWith("\r") ? "\r" : "";
-  lines[0] = `${OPTIONS_PREFIX} ${JSON.stringify(options)}${cr}`;
+  const indent = firstRaw.slice(0, firstRaw.length - first.length);
+  lines[0] = `${indent}${OPTIONS_PREFIX} ${JSON.stringify(options)}${cr}`;
   return lines.join("\n");
 }
 
